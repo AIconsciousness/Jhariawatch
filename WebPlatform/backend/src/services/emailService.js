@@ -6,38 +6,47 @@ const OFFICIAL_FROM = process.env.EMAIL_FROM || 'jhariawatch@chakravega.com';
 const FRONTEND_URL = process.env.FRONTEND_URL || 'https://jhariawatch.chakravega.com';
 
 /**
- * Gets the active email provider based on environment variables.
- * Fallback priority: 1. Resend, 2. Gmail (Nodemailer), 3. Null (Logging only)
+ * Gets ALL available email providers based on environment variables.
+ * Returns an array ordered by priority: 1. Hostinger SMTP, 2. Resend, 3. Gmail
  */
-const getEmailClient = () => {
+const getEmailClients = () => {
+  const clients = [];
+
   // Priority 1: Hostinger SMTP (sends from @chakravega.com natively — no domain verification needed)
   if (process.env.EMAIL_HOST && process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-    console.log('📧 Using Hostinger SMTP from:', process.env.EMAIL_USER);
-    return {
+    clients.push({
+      name: 'Hostinger SMTP',
       type: 'smtp',
       client: nodemailer.createTransport({
         host: process.env.EMAIL_HOST,
         port: parseInt(process.env.EMAIL_PORT) || 587,
         secure: false,
+        requireTLS: true,
         auth: {
           user: process.env.EMAIL_USER,
           pass: process.env.EMAIL_PASS,
         },
+        tls: {
+          ciphers: 'SSLv3',
+          rejectUnauthorized: false,
+        },
       })
-    };
+    });
   }
 
   // Priority 2: Resend (domain must be verified on resend.com)
   if (process.env.RESEND_API_KEY) {
-    return {
+    clients.push({
+      name: 'Resend',
       type: 'resend',
       client: new Resend(process.env.RESEND_API_KEY)
-    };
+    });
   }
   
   // Priority 3: Gmail SMTP (will force sender to @gmail.com)
   if (process.env.GMAIL_APP_PASSWORD) {
-    return {
+    clients.push({
+      name: 'Gmail SMTP',
       type: 'gmail',
       client: nodemailer.createTransport({
         service: 'gmail',
@@ -46,10 +55,10 @@ const getEmailClient = () => {
           pass: process.env.GMAIL_APP_PASSWORD,
         },
       })
-    };
+    });
   }
 
-  return { type: 'none', client: null };
+  return clients;
 };
 
 // =====================================================================
@@ -205,6 +214,53 @@ const emailTemplates = {
     return { subject, html };
   },
 
+  // Password reset OTP
+  passwordReset: (user, { otp, expiresInMinutes = 15, requestedFrom = 'JhariaWatch app' } = {}) => {
+    const lang = user.preferredLanguage || 'en';
+    const subject = lang === 'hi'
+      ? '🔑 झरिया वॉच — पासवर्ड रीसेट कोड'
+      : '🔑 JhariaWatch — Password reset code';
+
+    const html = `
+      <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+        <div style="background:linear-gradient(135deg,#0f2a1e,#1b4332,#4e8c52);padding:24px;text-align:center;">
+          <img src="${LOGO_URL}" alt="JhariaWatch" width="56" height="56" style="border-radius:50%;background:white;padding:4px;">
+          <h1 style="color:#fff;margin:8px 0 0;font-size:22px;font-weight:800;">JhariaWatch</h1>
+        </div>
+        <div style="padding:24px;">
+          <h2 style="color:#111827;margin:0 0 4px;font-size:18px;">
+            ${lang === 'hi' ? 'नमस्ते' : 'Hello'}, ${user.name}!
+          </h2>
+          <p style="color:#6b7280;font-size:14px;margin:0 0 20px;">
+            ${lang === 'hi'
+              ? 'आपके JhariaWatch खाते का पासवर्ड बदलने के लिए नीचे दिया गया कोड ऐप में दर्ज करें।'
+              : 'Enter the code below in the JhariaWatch app to set a new password.'}
+          </p>
+          <div style="background:#f6f1e3;border:1px solid #d8e0cf;border-radius:12px;padding:20px;text-align:center;margin-bottom:16px;">
+            <p style="margin:0 0 6px;font-size:10px;letter-spacing:2px;color:#4e8c52;font-weight:700;text-transform:uppercase;">
+              ${lang === 'hi' ? 'सत्यापन कोड' : 'VERIFICATION CODE'}
+            </p>
+            <p style="margin:0;font-size:34px;letter-spacing:10px;font-weight:800;color:#1b4332;">${otp}</p>
+          </div>
+          <p style="color:#6b7280;font-size:13px;margin:0 0 8px;">
+            ${lang === 'hi'
+              ? `यह कोड ${expiresInMinutes} मिनट तक मान्य है।`
+              : `This code is valid for ${expiresInMinutes} minutes.`}
+          </p>
+          <p style="color:#9ca3af;font-size:11px;margin:0;">
+            ${lang === 'hi'
+              ? 'यदि आपने यह अनुरोध नहीं किया, तो इस ईमेल को अनदेखा करें — आपका पासवर्ड वैसा ही रहेगा।'
+              : 'If you did not request this, ignore this email — your password stays unchanged.'}
+          </p>
+        </div>
+        <div style="background:#f9fafb;padding:14px;text-align:center;border-top:1px solid #e5e7eb;">
+          <p style="color:#9ca3af;font-size:10px;margin:0;">JhariaWatch &bull; ${requestedFrom}</p>
+        </div>
+      </div>`;
+
+    return { subject, html };
+  },
+
   weeklyUpdate: (user, data) => ({
     subject: user.preferredLanguage === 'hi'
       ? '📊 झरिया वॉच - साप्ताहिक सैटेलाइट रिपोर्ट'
@@ -350,50 +406,60 @@ const emailTemplates = {
 };
 
 const sendEmail = async (to, template) => {
-  try {
-    const { type, client } = getEmailClient();
+  const clients = getEmailClients();
 
-    if (type === 'none') {
-      console.warn('⚠️ No email service configured. Logging instead:', { to, subject: template.subject });
-      return { success: true, messageId: 'logged-only' };
-    }
+  if (clients.length === 0) {
+    console.warn('⚠️ No email service configured. Logging instead:', { to, subject: template.subject });
+    return { success: true, messageId: 'logged-only' };
+  }
 
-    // Hostinger SMTP / Resend / Gmail — all use nodemailer-style send
-    if (type === 'smtp' || type === 'gmail') {
-      const messageId = `<JW-${Date.now()}-${Math.random().toString(36).slice(2,8)}@chakravega.com>`;
-      const info = await client.sendMail({
-        from: `"JhariaWatch" <${OFFICIAL_FROM}>`,
-        to,
-        subject: template.subject,
-        html: template.html,
-        headers: getAntiSpamHeaders(messageId),
-      });
-      console.log(`✅ Email sent via ${type}:`, info.messageId);
-      return { success: true, messageId: info.messageId };
-    }
 
-    if (type === 'resend') {
-      const { data, error } = await client.emails.send({
-        from: `JhariaWatch <${OFFICIAL_FROM}>`,
-        to: [to],
-        subject: template.subject,
-        html: template.html,
-        headers: { 'X-Entity-Ref-ID': `<JW-${Date.now()}@chakravega.com>` },
-      });
+  // Try each provider in order, falling back on failure
+  for (const provider of clients) {
+    try {
+      const { type, client } = provider;
 
-      if (error) {
-        console.error('❌ Resend API Error:', error);
-        return { success: false, error };
+      let result;
+
+      if (type === 'smtp' || type === 'gmail') {
+        const messageId = `<JW-${Date.now()}-${Math.random().toString(36).slice(2,8)}@chakravega.com>`;
+        const info = await client.sendMail({
+          from: `"JhariaWatch" <${OFFICIAL_FROM}>`,
+          to,
+          subject: template.subject,
+          html: template.html,
+          headers: getAntiSpamHeaders(messageId),
+        });
+        console.log(`✅ Email sent via ${provider.name} (${type}):`, info.messageId);
+        return { success: true, messageId: info.messageId, provider: provider.name };
       }
 
-      console.log('✅ Email sent via Resend:', data.id);
-      return { success: true, messageId: data.id };
-    }
+      if (type === 'resend') {
+        const { data, error } = await client.emails.send({
+          from: `JhariaWatch <${OFFICIAL_FROM}>`,
+          to: [to],
+          subject: template.subject,
+          html: template.html,
+          headers: { 'X-Entity-Ref-ID': `<JW-${Date.now()}@chakravega.com>` },
+        });
 
-  } catch (error) {
-    console.error('❌ Email send error:', error);
-    return { success: false, error: error.message };
+        if (error) {
+          throw new Error(`Resend API Error: ${JSON.stringify(error)}`);
+        }
+
+        console.log(`✅ Email sent via ${provider.name}:`, data.id);
+        return { success: true, messageId: data.id, provider: provider.name };
+      }
+    } catch (err) {
+      console.error(`❌ ${provider.name} failed:`, err.message);
+      // Continue to next provider
+      continue;
+    }
   }
+
+  // All providers failed
+  console.error(`❌ All email providers failed for ${to}`);
+  return { success: false, error: 'All email providers failed' };
 };
 
 // Send bulk emails

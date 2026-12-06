@@ -90,6 +90,12 @@ const userSchema = new mongoose.Schema({
   fcmTokenUpdatedAt: {
     type: Date,
     default: null
+  },
+  passwordReset: {
+    otpHash: { type: String, default: null },
+    expiresAt: { type: Date, default: null },
+    attempts: { type: Number, default: 0 },
+    requestedAt: { type: Date, default: null }
   }
 }, {
   timestamps: true

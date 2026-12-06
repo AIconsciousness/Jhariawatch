@@ -1,17 +1,59 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const { body, validationResult } = require('express-validator');
 const jwt = require('jsonwebtoken');
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { verifyFirebaseToken } = require('../services/firebaseService');
-const { sendLoginNotification } = require('../services/notificationService');
+const { sendEmail, emailTemplates } = require('../services/emailService');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'jharia-watch-secret-key-2025';
 
 const generateToken = (userId) => {
   return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '7d' });
 };
+
+// ---------------------------------------------------------------------------
+// Password reset (email OTP)
+// ---------------------------------------------------------------------------
+const RESET_CODE_TTL_MINUTES = 15;
+const RESET_MAX_ATTEMPTS = 5;
+
+const hashResetCode = (code) =>
+  crypto.createHash('sha256').update(String(code)).digest('hex');
+
+// ---------------------------------------------------------------------------
+// Google ID token verification (mobile app signs in with expo-auth-session and
+// sends the raw Google id_token; the web app keeps sending Firebase id tokens)
+// ---------------------------------------------------------------------------
+const googleOAuthClient = new OAuth2Client();
+
+const googleAudiences = (process.env.GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_IDS || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
+
+const verifyGoogleIdToken = async (idToken) => {
+  const ticket = await googleOAuthClient.verifyIdToken(
+    googleAudiences.length ? { idToken, audience: googleAudiences } : { idToken }
+  );
+  const payload = ticket.getPayload();
+  if (!payload || !payload.email) {
+    throw new Error('Google token did not contain an email address');
+  }
+  if (payload.email_verified === false) {
+    throw new Error('Google account email is not verified');
+  }
+  return {
+    uid: payload.sub,
+    email: payload.email,
+    name: payload.name,
+    picture: payload.picture,
+  };
+};
+
 
 router.post('/register', [
   body('email').isEmail().normalizeEmail(),
@@ -155,12 +197,6 @@ router.post('/login', [
 
     const token = generateToken(user._id);
     const userData = user.toJSON();
-
-    // Send login notification email (fire and forget)
-    sendLoginNotification(user, {
-      device: req.headers['user-agent']?.substring(0, 50) || 'Web Browser',
-      location: user.addressDetails?.area || 'Jharia, Dhanbad'
-    }).catch(err => console.error('Login email failed:', err.message));
     
     console.log('✅ Login successful for:', email);
     console.log('Token generated:', token ? 'Yes' : 'No');
@@ -191,6 +227,175 @@ router.post('/login', [
     };
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.status(500).json(errorResponse);
+  }
+});
+
+// Step 1 of password recovery: email a six-digit code.
+// The response never reveals whether the address is registered.
+router.post('/forgot-password', [
+  body('email').isEmail().normalizeEmail()
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: { en: 'Enter a valid email address', hi: 'मान्य ईमेल पता दर्ज करें' }
+      }
+    });
+  }
+
+  const { email } = req.body;
+
+  try {
+    const user = await User.findOne({ email, isActive: true });
+
+    if (!user) {
+      return res.json({ success: true, data: { emailSent: true } });
+    }
+
+    const code = crypto.randomInt(100000, 1000000).toString();
+    user.passwordReset = {
+      otpHash: hashResetCode(code),
+      expiresAt: new Date(Date.now() + RESET_CODE_TTL_MINUTES * 60 * 1000),
+      attempts: 0,
+      requestedAt: new Date()
+    };
+    await user.save();
+
+    // Fire and forget: the client should not wait on the mail provider.
+    sendEmail(
+      email,
+      emailTemplates.passwordReset(user, {
+        otp: code,
+        expiresInMinutes: RESET_CODE_TTL_MINUTES,
+        requestedFrom: 'Password reset'
+      })
+    )
+      .then((result) => {
+        if (!result.success) {
+          console.error('❌ Reset code email failed for', email, result.error);
+        } else {
+          console.log('✅ Reset code emailed to', email, 'via', result.provider || 'log');
+        }
+      })
+      .catch((mailError) => console.error('❌ Reset email error:', mailError.message));
+
+    console.log('🔑 Password reset code issued for', email);
+    return res.json({ success: true, data: { emailSent: true } });
+  } catch (error) {
+    console.error('❌ Forgot password error:', error);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: 'SERVER_ERROR',
+        message: { en: 'Could not start password recovery', hi: 'पासवर्ड रिकवरी शुरू नहीं हो सकी' }
+      }
+    });
+  }
+});
+
+// Step 2 of password recovery: verify the code and store the new password.
+router.post('/reset-password', [
+  body('email').isEmail().normalizeEmail(),
+  body('otp').isLength({ min: 6, max: 6 }),
+  body('newPassword').isLength({ min: 6 })
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: {
+          en: 'Enter the six-digit code and a password of at least 6 characters',
+          hi: 'छह अंकों का कोड और कम से कम 6 अक्षरों का पासवर्ड दर्ज करें'
+        }
+      }
+    });
+  }
+
+  const { email, otp, newPassword } = req.body;
+
+  try {
+    const user = await User.findOne({ email, isActive: true });
+
+    if (!user || !user.passwordReset || !user.passwordReset.otpHash) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_CODE',
+          message: {
+            en: 'That code is no longer valid. Request a new one.',
+            hi: 'यह कोड अब मान्य नहीं है। नया कोड माँगें।'
+          }
+        }
+      });
+    }
+
+    if (user.passwordReset.expiresAt && user.passwordReset.expiresAt.getTime() < Date.now()) {
+      user.passwordReset = { otpHash: null, expiresAt: null, attempts: 0, requestedAt: null };
+      await user.save();
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'CODE_EXPIRED',
+          message: {
+            en: 'That code expired. Request a new one.',
+            hi: 'यह कोड समाप्त हो गया। नया कोड माँगें।'
+          }
+        }
+      });
+    }
+
+    if ((user.passwordReset.attempts || 0) >= RESET_MAX_ATTEMPTS) {
+      return res.status(429).json({
+        success: false,
+        error: {
+          code: 'TOO_MANY_ATTEMPTS',
+          message: {
+            en: 'Too many wrong attempts. Request a new code.',
+            hi: 'बहुत बार गलत कोड दर्ज हुआ। नया कोड माँगें।'
+          }
+        }
+      });
+    }
+
+    if (hashResetCode(otp) !== user.passwordReset.otpHash) {
+      user.passwordReset.attempts = (user.passwordReset.attempts || 0) + 1;
+      await user.save();
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'INVALID_CODE',
+          message: { en: 'That code is not correct', hi: 'यह कोड सही नहीं है' }
+        }
+      });
+    }
+
+    user.password = newPassword;
+    user.passwordReset = { otpHash: null, expiresAt: null, attempts: 0, requestedAt: null };
+    await user.save();
+
+    console.log('✅ Password reset completed for', email);
+
+    return res.json({
+      success: true,
+      message: {
+        en: 'Password updated successfully',
+        hi: 'पासवर्ड सफलतापूर्वक बदला गया'
+      }
+    });
+  } catch (error) {
+    console.error('❌ Reset password error:', error);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: 'SERVER_ERROR',
+        message: { en: 'Password could not be updated', hi: 'पासवर्ड बदला नहीं जा सका' }
+      }
+    });
   }
 });
 
@@ -232,20 +437,33 @@ router.post('/google', async (req, res) => {
 
     console.log('🔐 Firebase token received (length:', token.length, ')');
 
-    // Verify Firebase ID token with timeout
-    let firebaseUser;
+    // Verify the token: the web app sends a Firebase ID token, the mobile app
+    // sends a raw Google ID token (it does not bundle the Firebase SDK).
+    let firebaseUser = null;
+    let firebaseError = null;
+
     try {
       const verificationPromise = verifyFirebaseToken(token);
-      const timeoutPromise = new Promise((_, reject) => 
+      const timeoutPromise = new Promise((_, reject) =>
         setTimeout(() => reject(new Error('Firebase verification timeout')), 8000)
       );
       firebaseUser = await Promise.race([verificationPromise, timeoutPromise]);
     } catch (verifyError) {
-      console.error('❌ Firebase token verification failed:', verifyError.message);
-      return res.status(401).json({
-        success: false,
-        error: `Authentication service error: ${verifyError.message}`
-      });
+      firebaseError = verifyError;
+      console.warn('⚠️ Firebase token verification failed:', verifyError.message);
+    }
+
+    if (!firebaseUser) {
+      try {
+        firebaseUser = await verifyGoogleIdToken(token);
+        console.log('✅ Google ID token verified:', firebaseUser.email);
+      } catch (googleError) {
+        console.error('❌ Google token verification failed:', googleError.message);
+        return res.status(401).json({
+          success: false,
+          error: `Authentication service error: ${firebaseError?.message || googleError.message}`
+        });
+      }
     }
 
     if (!firebaseUser) {
@@ -291,12 +509,6 @@ router.post('/google', async (req, res) => {
     await user.save();
 
     const jwtToken = generateToken(user._id);
-
-    // Send login notification email (fire and forget)
-    sendLoginNotification(user, {
-      device: 'Google Sign-In',
-      location: user.addressDetails?.area || 'Jharia, Dhanbad'
-    }).catch(err => console.error('Google login email failed:', err.message));
 
     res.json({
       success: true,
