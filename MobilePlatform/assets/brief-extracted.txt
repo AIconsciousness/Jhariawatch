@@ -1,0 +1,183 @@
+﻿
+JhariaWatch Mobile App
+MASTER IMPLEMENTATION PROMPT FOR CLINE + DEEPSEEK
+Product strategy, UX/UI redesign, existing backend integration, implementation plan and quality gates
+Prepared for the existing JhariaWatch repository. Use this document as the primary task brief in Cline.
+CORE OBJECTIVE  Build a polished, reliable, production-minded JhariaWatch mobile application that works with the SAME existing backend and data as the JhariaWatch website. Do not create a parallel backend, duplicate business logic, or invent APIs.
+1. Project context — preserve these facts
+Company/product: CHAKRAVEGA TECHNOLOGIES PRIVATE LIMITED; product: JhariaWatch.
+Official product website supplied by the owner: https://jhariawatch.chakravega.com/
+The product is focused on mining-affected regions, initially the Jharia Coalfield, and aims to make land-subsidence / ground-deformation information easier to understand through geospatial monitoring and risk-oriented information.
+The intended technical domain includes satellite Earth-observation data, SAR / InSAR-related analysis, geospatial mapping, time-series deformation interpretation, dashboards and alert workflows. Treat capabilities as implemented only when the repository/backend/data prove they are implemented.
+The product is still under development/validation in some areas. Never present unvalidated measurements, forecasts, risk scores or alerts as authoritative safety conclusions.
+The owner wants the mobile application to reuse the existing website backend. The mobile app must be a first-class client of the same system, not a disconnected demo.
+The owner uses Cline with the DeepSeek API to implement changes. Work in small, reviewable stages and explain important decisions.
+2. What is visible in the current repository screenshots
+The workspace contains separate top-level folders named MobilePlatform and WebPlatform.
+MobilePlatform visibly contains folders/files including app, assets, backend, components, constants, frontend, src, app.json, package.json and tsconfig.json. These names are clues only; inspect actual contents before deciding the framework or architecture.
+WebPlatform visibly contains a backend folder. An open test file references sendPushNotification, Firebase service code, sendEmail/emailTemplates and a notification click action targeting /dashboard/alerts. This suggests notification functionality exists in some form; verify the real implementation and contracts.
+IMPORTANT  Screenshots do not reveal the complete source code, API routes, authentication design, database schema, mobile framework or feature completeness. Discover these from the repository. Do not guess.
+3. Mission and non-negotiable engineering rules
+Start with a read-only audit. Do not edit files until you understand the mobile app, website backend, API routes, authentication, data models, environment variables and current build status.
+Keep the existing website working. Avoid destructive refactors, broad rewrites, dependency upgrades or formatting churn unrelated to the mobile app.
+Reuse the existing WebPlatform backend, database, authentication and business logic wherever supported. MobilePlatform may contain a folder named backend; determine whether it is obsolete, a client-side helper, a separate service or a real deployed backend. Do not assume.
+Never create a second database, second source of truth, duplicate alert engine or separate user system without written approval and a demonstrated technical necessity.
+Do not invent endpoints, fields, map layers, risk values, sensor readings, satellite results, alerts or user records. Derive contracts from backend routes, schemas, tests and existing website calls.
+Do not hardcode secrets, API keys, Firebase service credentials, DeepSeek keys, tokens or production URLs in source code. Use the existing secure configuration pattern and documented environment variables.
+Do not expose admin-only data or privileged backend operations to ordinary mobile users. Enforce authorization on the server, not only by hiding buttons in the app.
+Keep all existing website API contracts backward-compatible. If a backend change is essential, document it, add tests, and make the smallest safe change.
+Do not claim a feature is complete until it works end-to-end on a real device/emulator against the intended backend.
+Do not delete existing app screens or features merely because they look unfinished. Audit, map and improve them while preserving useful functionality.
+4. Phase 0 — mandatory repository audit
+First inspect and report. Do not start redesigning until this audit is complete.
+Read root README files, MobilePlatform/README, WebPlatform/README, package.json files, app.json, tsconfig, lockfiles and environment example files. Identify the actual mobile framework, navigation, UI library, state management, networking layer and build commands.
+Map the folder structure and identify the real app entry point, route/screen definitions, reusable components, theme/tokens, assets, fonts and existing design system.
+Inspect WebPlatform backend startup, route registration, controllers, services, middleware, database models/schemas, authentication, authorization and API response formats.
+Search the website frontend for API base URLs and all API calls used by dashboard, maps, alerts, reports, authentication, profile and admin functions. Trace each call to its backend route.
+Inspect Firebase setup and push-notification registration, device-token storage, notification sending, deep links and permission handling. Confirm whether mobile tokens can be registered with the existing backend.
+Inspect existing map provider/library, geospatial data formats, tile/layer services, coordinate reference systems, legends, time-series endpoints and map access restrictions.
+Run existing lint, typecheck, tests and mobile build/start commands. Record current errors separately from errors introduced by future changes.
+Identify missing, mocked, hardcoded or demo-only features. Mark each as implemented, partially implemented, mocked, planned or unknown.
+Audit deliverable: create or update MobilePlatform/PROJECT_AUDIT.md with the actual stack, architecture diagram (Mermaid), screen inventory, API inventory, authentication flow, data models, build commands, known issues and recommendations. Do not put secrets in this file.
+5. Product experience and target users
+Design the app around the real user groups found in the current product and backend. Candidate groups to verify—not assume—include:
+Public/community users who need clear local information and a safe way to submit a concern or report.
+Technical or field users who inspect locations, observations, evidence and monitoring history.
+Institutional/administrator users who manage reports, review data or publish alerts, only if those roles and permissions already exist.
+Role-based experiences must follow backend permissions. If a role is not implemented, do not invent privileged functionality; show a clear unavailable/coming-later state or omit it.
+6. UX/UI direction — premium, calm, trustworthy geospatial product
+Create a cohesive visual system, not a generic admin template. The app should feel like a serious geospatial intelligence and public-safety product.
+Use a restrained palette: deep navy/charcoal for structure, clean light surfaces, a teal/cyan accent for data and navigation, and amber/red only for meaningful warning states. Keep contrast accessible.
+Use consistent typography, spacing, iconography, corner radii, elevations and component states. Define design tokens in one theme source.
+Prioritise map readability: clear layer controls, compact legends, visible scale/context, location search, selected-location details and a bottom sheet that does not obscure essential map content.
+Use clear information hierarchy, generous spacing, short labels, meaningful empty states, skeleton loading, retry states and offline/error states.
+Use charts only where the underlying time-series data exists. Label units, dates, data source and gaps. Never fabricate sample readings in production screens.
+Use subtle motion for transitions, bottom sheets and feedback. Avoid excessive animation, glassmorphism, neon effects, decorative gradients or tiny text.
+Support small Android phones first, then larger phones and tablets. Respect safe areas, keyboard behavior, system font scaling and touch target sizes.
+Provide English and Hindi-ready architecture. If translations are not yet supplied, structure strings for localisation and do not machine-translate technical warnings without review.
+Accessibility: readable contrast, screen-reader labels, logical focus order, non-colour-only status indicators and scalable text.
+7. Proposed mobile information architecture
+Use this as a product proposal and reconcile it with the audited website/backend. Keep only screens whose data/actions are supported.
+Area
+Expected experience
+Backend rule
+Launch / onboarding
+Brand introduction, concise value proposition, permissions explained only when needed.
+No fabricated account or monitoring data.
+Authentication
+Use existing sign-in, registration, password reset and verification flow.
+Reuse website auth/session/token model exactly.
+Home / overview
+At-a-glance summary, recent verified updates, quick actions and relevant local context.
+Only show metrics actually provided by APIs; show unavailable state otherwise.
+Explore map
+Interactive map, location search, supported layers, legend, selected-area sheet.
+Use existing map services, layer URLs, permissions and spatial formats.
+Subsidence / monitoring
+Area detail, observation date, trend chart, methodology/source and confidence/limitations.
+Display only validated API outputs; never infer risk from raw data in the client.
+Alerts
+Alert list, severity, affected area, issued/updated time, source and detail view.
+Use existing alert records and backend authorization; no invented alert generation.
+Report a concern
+If supported: location, category, description, optional photo and submission status.
+Use existing report workflow or propose API contract separately for approval.
+Notifications
+Push notification preferences, notification inbox and deep links.
+Register FCM/APNs token with existing backend; respect user consent.
+Profile / settings
+User details, language, permissions, privacy, sign out and help.
+Use existing account/profile endpoints.
+Help / about
+How to interpret maps, data limitations, contact/support and emergency disclaimer.
+Content must be approved and must not replace official emergency guidance.
+8. Map and subsidence-data experience
+Map screen should be a core experience, not an image background. Use the existing provider/library and actual backend map services.
+Show a useful default extent only if the website/backend has a configured study area. Do not assume GPS permission or exact user location is required.
+Provide map controls for supported layers only. Each layer must have a label, legend, source, date/period and explanation.
+Selected location should open a polished bottom sheet with only fields returned by the backend: location/area name, observation period, deformation values and units, status, source and details link.
+Time-series charts must preserve real timestamps, units, missing-data gaps and uncertainty metadata. Do not smooth, extrapolate or convert units without explicit domain-approved rules.
+Use distinct visual treatments for observed measurement, modelled estimate, preliminary analysis and official alert. Make data provenance visible.
+Include a clear limitation note: satellite-derived observations and app information are informational/monitoring aids and are not a substitute for an official geotechnical inspection or emergency authority direction.
+9. Backend and API integration requirements
+Create a documented API contract inventory before writing the mobile API client: method, path, auth requirement, request schema, response schema, pagination, errors and owning backend service.
+Use the existing backend base URL/configuration. Do not copy database credentials or connect the mobile app directly to the database.
+Build one typed API client/service layer with central base URL, auth headers, timeout, cancellation, retry policy where safe, request IDs and consistent error parsing.
+Reuse the website's login/session lifecycle. Store tokens using platform-secure storage appropriate to the detected framework; never use plain-text AsyncStorage/local storage for long-lived secrets if a secure option exists.
+Handle 401/403, expired sessions, rate limits, server errors, validation errors and network loss gracefully. Never silently show stale sensitive data after logout.
+Use pagination and server-side filtering for lists. Avoid downloading large geospatial datasets unnecessarily.
+Do not add a new endpoint just because it is convenient. If a required mobile capability has no backend endpoint, document the gap with proposed request/response examples and wait for approval before changing backend contracts.
+Keep website and mobile behavior consistent by calling the same services and respecting the same business rules.
+10. Push notifications and deep linking
+The supplied screenshot shows a WebPlatform backend test file referencing Firebase push notification sending, email templates and a click action for /dashboard/alerts. Verify the actual service implementation before integrating.
+Determine whether Firebase Cloud Messaging is configured for Android and whether the existing backend stores device tokens per user/device.
+Implement permission request at a user-meaningful moment, not immediately on first launch without context.
+Register, refresh and unregister device tokens using the existing backend contract. Avoid duplicate token records.
+Handle foreground, background and terminated-app notification taps. Map the website alert destination to the correct mobile route while preserving alert ID and authentication.
+Use backend-provided title, body, urgency, entity IDs and deep-link metadata. Do not hardcode a fake test notification into production.
+Provide graceful behavior when push permission is denied or a notification refers to deleted/inaccessible content.
+11. Security, privacy and safety
+Use HTTPS for production API traffic. Do not disable TLS verification.
+Do not log passwords, access tokens, personal data, precise coordinates or sensitive reports.
+Request location, camera and photo-library permissions only when the related feature is used and explain why.
+Validate uploads by type and size; use backend upload policies and safe file handling.
+Enforce server-side role/ownership checks for reports, alerts, admin tools and private records.
+Protect against duplicate submissions and accidental repeated actions; use idempotency if the backend supports it.
+Do not expose private community reports or personal contact details on public maps.
+Show a prominent, plain-language limitation: JhariaWatch is a monitoring/information platform; it must not be represented as a certified emergency-warning authority unless formally authorised.
+12. Offline, low-network and reliability
+Assume users may have weak or intermittent mobile connectivity in field locations.
+Cache only appropriate, non-sensitive read-only data with a clear last-updated timestamp. Respect backend cache rules and user logout.
+Show offline status and distinguish cached content from live data.
+Do not queue safety-critical alerts or claim a report was submitted until the server confirms it. If a draft can be saved locally, label it as not yet submitted.
+Use retry controls and resilient image/map loading. Avoid endless spinners.
+Prevent duplicate taps and duplicate network submissions.
+13. Performance and implementation quality
+Use the framework and dependencies already present unless the audit demonstrates a compelling reason to change.
+Optimise map rendering, large lists, image loading, chart rendering and app startup. Avoid unnecessary re-renders.
+Use reusable components and typed models. Keep screens thin; put business logic in hooks/services/modules appropriate to the existing architecture.
+Use environment-specific configuration for development, staging and production. Ensure the production build cannot accidentally point at localhost.
+Add crash/error boundaries or framework-equivalent handling and structured non-sensitive logging.
+Keep dependencies minimal and compatible with the current Expo/React Native/native framework version discovered in the audit.
+14. Testing and acceptance criteria
+Do not call the app finished until the following are verified:
+App installs and launches on a clean Android device/emulator using documented commands.
+Authentication, logout, session expiry and protected screens work with the existing website backend.
+Home, map, monitoring, alerts and profile screens show real backend data or honest empty/unavailable states.
+Map layers, legends, selected-location details and time-series data match website/backend semantics.
+Push token registration, notification receipt and notification deep-link navigation work end-to-end if the backend supports them.
+Network loss, slow responses, server errors, denied permissions and empty datasets have polished states.
+No fake metrics, fake alerts, mock users or hardcoded production data remain in release paths.
+No secrets are committed. No privileged API is exposed to the client.
+Existing website functionality and backend tests still pass after any backend changes.
+Run lint, typecheck, unit tests and production build. Record exact commands and results.
+15. Required implementation workflow for Cline
+Step A — Audit only. Produce PROJECT_AUDIT.md and report findings. Do not change code.
+Step B — Present a proposed screen map, navigation structure, design tokens and backend integration plan based on actual code. Identify assumptions and missing APIs.
+Step C — Implement the design system and app shell/navigation without breaking existing routes.
+Step D — Implement screens in small vertical slices, each connected to real APIs and tested before moving on.
+Step E — Integrate map, monitoring data, alerts, notifications and deep links only where the backend supports them.
+Step F — Add offline/error/loading/accessibility states and security checks.
+Step G — Run tests/build, fix regressions, update documentation and provide a completion report with screenshots and known limitations.
+16. How Cline should use DeepSeek
+Use DeepSeek through the configured Cline provider. Do not ask the model to print, copy or expose API keys.
+Give Cline one phase/task at a time. Do not ask it to implement the entire app in one giant change.
+Before editing, ask it to list the exact files it intends to modify and why. Review high-impact backend changes before approval.
+Require it to inspect relevant files before proposing edits; never assume filenames or APIs from this brief.
+After each change, require a concise summary, changed-file list, commands run, test results and remaining risks.
+If the model is uncertain about a backend contract, it must search the codebase and report the uncertainty instead of inventing a route or schema.
+Keep diffs small and reversible. Use Git commits/checkpoints before major phases.
+17. Copy/paste master prompt for Cline
+You are the senior mobile product engineer and UX architect for JhariaWatch by CHAKRAVEGA TECHNOLOGIES PRIVATE LIMITED.Your mission is to turn the existing MobilePlatform project into a polished, reliable, production-minded mobile app that uses the SAME existing backend, authentication, database and business logic as the JhariaWatch website at https://jhariawatch.chakravega.com/. Do not create a parallel backend or duplicate source of truth.Read the attached JHARIAWATCH_MOBILE_APP_MASTER_BRIEF.docx carefully and follow it as the project requirements. The brief is authoritative for product intent, safety, UX quality, backend reuse, security and acceptance criteria. Actual source code is authoritative for the current stack, API contracts and implemented functionality.IMPORTANT FIRST TASK: AUDIT ONLY. Do not edit any files yet.1. Inspect the repository root, MobilePlatform and WebPlatform. Read READMEs, package.json files, app.json, tsconfig, lockfiles, environment examples and relevant source files.2. Identify the actual mobile framework, navigation, state management, UI system, API client, authentication/session approach, build commands and current errors.3. Inspect WebPlatform backend routes, middleware, controllers, services, database models and website frontend API calls. Trace real API contracts for authentication, dashboard, maps, monitoring, alerts, reports and profile.4. Inspect Firebase push notification implementation, token registration/storage and deep-link support. The repository screenshot showed a test notification file referencing Firebase push, email templates and /dashboard/alerts, but verify the real implementation.5. Identify what is implemented, partially implemented, mocked, planned or unknown. Never assume a feature exists because it appears in this brief.6. Create MobilePlatform/PROJECT_AUDIT.md containing architecture, screen inventory, API inventory, auth flow, data models, build commands, existing issues and a Mermaid architecture diagram. Do not include secrets.7. Report findings, risks, missing APIs and a phased implementation plan. STOP and wait for my approval before modifying code.After approval, implement incrementally. Preserve existing working functionality and use the current stack unless the audit justifies a change. Build a premium, coherent geospatial product UI with excellent map usability, clear data provenance, accessible typography, thoughtful loading/empty/error/offline states and Android-first responsive layouts. Use real backend data only. Do not fabricate subsidence values, risk scores, charts, alerts, users, reports or operational claims.All mobile requests must use the existing website backend and server-side permissions. Do not connect directly to the database. Do not invent endpoints. If a mobile feature needs an endpoint that does not exist, document the gap and propose a contract for approval before changing the backend. Keep website APIs backward-compatible.Treat satellite observations and risk information carefully: distinguish observed, preliminary, modelled and official information; show source/date/units where available; never present unvalidated outputs as certified safety advice. Protect personal data, precise locations and private reports. Never commit secrets or log tokens.Use DeepSeek through the configured Cline provider. Work in small reviewable phases. Before each phase, list files to change. After each phase, run relevant checks and report changed files, commands, results and remaining issues. Do not claim completion until the Android build and end-to-end backend flows have been tested.Begin with the audit only. Do not modify code in your first response.
+18. Decisions to confirm with the product owner
+These are the few product decisions that cannot safely be inferred from screenshots. Cline should not block the repository audit on them; record them as open questions and ask before implementing the related features.
+Who is the primary mobile audience for version 1: general public/community users, technical/field team, institutional users, or a role-based combination?
+Should the mobile app be Android-first for the initial release, with iOS planned later?
+Which functions are already live on the website today: public map, live subsidence layers, alerts, user login, community reporting, admin review, and downloadable reports? Confirm against the actual website and backend.
+Is the existing website login mandatory for all app users, or should some map/overview information be publicly accessible without login?
+Which languages must be available at launch: English, Hindi, or both?
+Does the current backend already support mobile push-token registration and alert delivery, or should this be added after API review?
+19. Final definition of done
+DONE MEANS  A visually excellent Android app that installs cleanly, uses the same JhariaWatch backend and user/data rules as the website, displays only real supported data, handles weak networks and permissions gracefully, receives supported alerts, protects user data, and passes documented build/test checks. A beautiful static mockup or disconnected demo is not a finished app.
+Prepared for CHAKRAVEGA TECHNOLOGIES PRIVATE LIMITED
+
