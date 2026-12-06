@@ -261,6 +261,120 @@ const emailTemplates = {
     return { subject, html };
   },
 
+  // Pro / Builder subscription receipt
+  subscriptionReceipt: (user, { planName, amount, period, expiresAt }) => {
+    const lang = user.preferredLanguage || 'en';
+    const subject = lang === 'hi'
+      ? `✅ झरिया वॉच ${planName} सक्रिय हो गया`
+      : `✅ JhariaWatch ${planName} is now active`;
+
+    return {
+      subject,
+      html: `
+      <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+        <div style="background:linear-gradient(135deg,#0f2a1e,#1b4332,#4e8c52);padding:24px;text-align:center;">
+          <img src="${LOGO_URL}" alt="JhariaWatch" width="56" height="56" style="border-radius:50%;background:white;padding:4px;">
+          <h1 style="color:#fff;margin:8px 0 0;font-size:22px;font-weight:800;">JhariaWatch</h1>
+        </div>
+        <div style="padding:24px;">
+          <h2 style="color:#111827;margin:0 0 8px;font-size:18px;">
+            ${lang === 'hi' ? 'धन्यवाद' : 'Thank you'}, ${user.name}!
+          </h2>
+          <p style="color:#6b7280;font-size:14px;margin:0 0 18px;">
+            ${lang === 'hi'
+              ? `आपका <strong>${planName}</strong> प्लान सक्रिय है। अब आप विस्तृत सबसिडेंस रिपोर्ट, ज़ोन इतिहास और प्राथमिकता सहायता का उपयोग कर सकते हैं।`
+              : `Your <strong>${planName}</strong> plan is active. You can now use detailed subsidence reports, zone history and priority support.`}
+          </p>
+          <div style="background:#f6f1e3;border:1px solid #d8e0cf;border-radius:12px;padding:16px;margin-bottom:16px;">
+            <table style="width:100%;font-size:13px;border-collapse:collapse;">
+              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'प्लान' : 'Plan'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">${planName}</td></tr>
+              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'अवधि' : 'Billing'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">${period}</td></tr>
+              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'राशि' : 'Amount'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">₹${amount}</td></tr>
+              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'वैध तक' : 'Valid till'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">${expiresAt}</td></tr>
+            </table>
+          </div>
+          <a href="${FRONTEND_URL}" style="display:block;background:#1b4332;color:white;padding:14px;text-align:center;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">
+            ${lang === 'hi' ? 'रिपोर्ट खोलें' : 'Open reports'}
+          </a>
+          <p style="color:#9ca3af;font-size:11px;margin:16px 0 0;">
+            ${lang === 'hi'
+              ? 'रसीद के लिए इस ईमेल को सुरक्षित रखें। कोई सवाल हो तो support@chakravega.com पर लिखें।'
+              : 'Keep this email as your receipt. Questions? Write to support@chakravega.com.'}
+          </p>
+        </div>
+        <div style="background:#f9fafb;padding:14px;text-align:center;border-top:1px solid #e5e7eb;">
+          <p style="color:#9ca3af;font-size:10px;margin:0;">CHAKRAVEGA TECHNOLOGIES PRIVATE LIMITED</p>
+        </div>
+      </div>`
+    };
+  },
+
+  // Monthly professional digest for Pro / Builder subscribers
+  proDigest: (user, digest) => {
+    const lang = user.preferredLanguage || 'en';
+    const subject = lang === 'hi'
+      ? `📊 झरिया वॉच प्रो रिपोर्ट — ${digest.monthLabel}`
+      : `📊 JhariaWatch Pro report — ${digest.monthLabel}`;
+    const rows = (digest.zones || []).map((zone) => `
+      <tr>
+        <td style="padding:6px 0;color:#111827;font-weight:600;font-size:12px;">${zone.name}</td>
+        <td style="padding:6px 0;color:#6b7280;text-align:right;font-size:12px;">${zone.rate} mm/yr</td>
+        <td style="padding:6px 0;color:#111827;text-align:right;font-size:11px;text-transform:uppercase;font-weight:700;">${zone.level}</td>
+      </tr>`).join('');
+
+    return {
+      subject,
+      html: `
+      <div style="max-width:640px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;">
+        <div style="background:linear-gradient(135deg,#0f2a1e,#1b4332,#4e8c52);padding:24px;text-align:center;">
+          <img src="${LOGO_URL}" alt="JhariaWatch" width="56" height="56" style="border-radius:50%;background:white;padding:4px;">
+          <h1 style="color:#fff;margin:8px 0 0;font-size:22px;font-weight:800;">JhariaWatch Pro</h1>
+          <p style="color:#c9e3c8;margin:4px 0 0;font-size:12px;">${digest.monthLabel} &bull; Sentinel-1</p>
+        </div>
+        <div style="padding:24px;">
+          <h2 style="color:#111827;margin:0 0 4px;font-size:17px;">
+            ${lang === 'hi' ? 'नमस्ते' : 'Hello'}, ${user.name}
+          </h2>
+          <p style="color:#6b7280;font-size:13px;margin:0 0 18px;">
+            ${lang === 'hi'
+              ? 'यह आपकी मासिक व्यावसायिक सबसिडेंस रिपोर्ट है — निर्माण, सर्वे और निवेश निर्णयों के लिए।'
+              : 'Here is your monthly professional subsidence report — for construction, survey and investment decisions.'}
+          </p>
+          <div style="display:flex;gap:10px;margin-bottom:16px;">
+            <div style="flex:1;background:#f9fafb;border-radius:10px;padding:12px;text-align:center;">
+              <p style="font-size:10px;color:#6b7280;margin:0 0 4px;letter-spacing:1px;">${lang === 'hi' ? 'अधिकतम दर' : 'MAX RATE'}</p>
+              <p style="font-size:20px;font-weight:800;color:#dc2626;margin:0;">${digest.maxRate}</p>
+            </div>
+            <div style="flex:1;background:#f9fafb;border-radius:10px;padding:12px;text-align:center;">
+              <p style="font-size:10px;color:#6b7280;margin:0 0 4px;letter-spacing:1px;">${lang === 'hi' ? 'क्रिटिकल ज़ोन' : 'CRITICAL ZONES'}</p>
+              <p style="font-size:20px;font-weight:800;color:#111827;margin:0;">${digest.criticalCount}</p>
+            </div>
+            <div style="flex:1;background:#f9fafb;border-radius:10px;padding:12px;text-align:center;">
+              <p style="font-size:10px;color:#6b7280;margin:0 0 4px;letter-spacing:1px;">${lang === 'hi' ? 'ज़ोन' : 'ZONES'}</p>
+              <p style="font-size:20px;font-weight:800;color:#111827;margin:0;">${digest.zoneCount}</p>
+            </div>
+          </div>
+          <div style="background:#f9fafb;border-radius:10px;padding:12px;margin-bottom:16px;">
+            <table style="width:100%;border-collapse:collapse;">
+              <tr>
+                <th style="text-align:left;font-size:10px;color:#6b7280;padding-bottom:6px;letter-spacing:1px;">${lang === 'hi' ? 'ज़ोन' : 'ZONE'}</th>
+                <th style="text-align:right;font-size:10px;color:#6b7280;padding-bottom:6px;letter-spacing:1px;">${lang === 'hi' ? 'दर' : 'RATE'}</th>
+                <th style="text-align:right;font-size:10px;color:#6b7280;padding-bottom:6px;letter-spacing:1px;">${lang === 'hi' ? 'स्तर' : 'LEVEL'}</th>
+              </tr>
+              ${rows}
+            </table>
+          </div>
+          <a href="${FRONTEND_URL}/dashboard/analytics" style="display:block;background:#1b4332;color:white;padding:14px;text-align:center;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">
+            ${lang === 'hi' ? 'पूरा डैशबोर्ड देखें' : 'Open full dashboard'}
+          </a>
+        </div>
+        <div style="background:#f9fafb;padding:14px;text-align:center;border-top:1px solid #e5e7eb;">
+          <p style="color:#9ca3af;font-size:10px;margin:0;">JhariaWatch Pro &bull; ESA Copernicus Sentinel-1 SAR</p>
+        </div>
+      </div>`
+    };
+  },
+
   weeklyUpdate: (user, data) => ({
     subject: user.preferredLanguage === 'hi'
       ? '📊 झरिया वॉच - साप्ताहिक सैटेलाइट रिपोर्ट'

@@ -96,6 +96,33 @@ const userSchema = new mongoose.Schema({
     expiresAt: { type: Date, default: null },
     attempts: { type: Number, default: 0 },
     requestedAt: { type: Date, default: null }
+  },
+  avatar: {
+    type: String,
+    default: null,
+    description: 'Small square avatar as a data:image/... base64 string (kept under ~500 KB)'
+  },
+  occupation: {
+    type: String,
+    enum: ['resident', 'builder', 'architect', 'researcher', 'student', 'government', 'mining', 'other'],
+    default: 'resident'
+  },
+  organization: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  subscription: {
+    plan: { type: String, enum: ['free', 'pro', 'builder'], default: 'free' },
+    status: { type: String, enum: ['active', 'pending', 'cancelled', 'expired'], default: 'active' },
+    period: { type: String, enum: ['monthly', 'yearly'], default: 'monthly' },
+    provider: { type: String, default: 'razorpay' },
+    paymentLinkId: { type: String, default: null },
+    paymentId: { type: String, default: null },
+    amountPaid: { type: Number, default: 0 },
+    startedAt: { type: Date, default: null },
+    expiresAt: { type: Date, default: null },
+    reportFrequency: { type: String, enum: ['off', 'monthly', 'weekly'], default: 'off' }
   }
 }, {
   timestamps: true

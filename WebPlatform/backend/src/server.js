@@ -17,6 +17,8 @@ const geeRoutes = require('./routes/geeRoutes');
 const satelliteRoutes = require('./routes/satelliteRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const newsRoutes = require('./routes/newsRoutes');
+const subscriptionRoutes = require('./routes/subscriptionRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -106,6 +108,8 @@ app.use('/api/gee', geeRoutes);
 app.use('/api/satellite', satelliteRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/news', newsRoutes);
+app.use('/api/subscription', subscriptionRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

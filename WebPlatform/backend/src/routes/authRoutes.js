@@ -80,9 +80,16 @@ router.post('/register', [
     const existingUser = await User.findOne({ email });
     if (existingUser) {
       console.log('❌ User already exists:', email);
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
-        error: { code: 'USER_EXISTS', message: { en: 'Email already registered', hi: 'ईमेल पहले से पंजीकृत है' } }
+        error: {
+          code: 'USER_EXISTS',
+          field: 'email',
+          message: {
+            en: 'This email is already registered. Sign in instead, or use "Forgot password" to reset it.',
+            hi: 'यह ईमेल पहले से पंजीकृत है। साइन इन करें, या "पासवर्ड भूल गए" से उसे रीसेट करें।'
+          }
+        }
       });
     }
 
@@ -141,9 +148,16 @@ router.post('/register', [
     
     // Handle specific MongoDB errors
     if (error.code === 11000) {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
-        error: { code: 'DUPLICATE_EMAIL', message: { en: 'Email already registered', hi: 'ईमेल पहले से पंजीकृत है' } }
+        error: {
+          code: 'USER_EXISTS',
+          field: 'email',
+          message: {
+            en: 'This email is already registered. Sign in instead, or use "Forgot password" to reset it.',
+            hi: 'यह ईमेल पहले से पंजीकृत है। साइन इन करें, या "पासवर्ड भूल गए" से उसे रीसेट करें।'
+          }
+        }
       });
     }
     
@@ -528,21 +542,76 @@ router.post('/google', async (req, res) => {
 
 router.put('/profile', authMiddleware, async (req, res) => {
   try {
-    const { name, phone, preferredLanguage, addressDetails, homeLocation, notifications } = req.body;
+    const {
+      name,
+      phone,
+      preferredLanguage,
+      addressDetails,
+      homeLocation,
+      notifications,
+      avatar,
+      occupation,
+      organization,
+      subscription
+    } = req.body;
 
     const updateData = {};
-    if (name) updateData.name = name;
-    if (phone) updateData.phone = phone;
+    if (name) updateData.name = String(name).trim();
+    if (phone !== undefined) updateData.phone = String(phone || '').trim();
     if (preferredLanguage) updateData.preferredLanguage = preferredLanguage;
     if (addressDetails) updateData.addressDetails = addressDetails;
     if (homeLocation) updateData.homeLocation = homeLocation;
     if (notifications) updateData.notifications = notifications;
+    if (occupation) updateData.occupation = occupation;
+    if (organization !== undefined) updateData.organization = String(organization || '').trim();
+
+    // Avatar is posted as a compressed data URL from the app (~30-80 KB typical).
+    if (avatar !== undefined) {
+      if (avatar === null || avatar === '') {
+        updateData.avatar = null;
+      } else if (typeof avatar !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/.test(avatar)) {
+        return res.status(400).json({
+          success: false,
+          error: {
+            code: 'INVALID_AVATAR',
+            message: { en: 'Profile photo must be a PNG, JPG or WEBP image.', hi: 'प्रोफ़ाइल फ़ोटो PNG, JPG या WEBP होनी चाहिए।' }
+          }
+        });
+      } else if (avatar.length > 900000) {
+        return res.status(413).json({
+          success: false,
+          error: {
+            code: 'AVATAR_TOO_LARGE',
+            message: { en: 'That photo is too large. Please pick a smaller one.', hi: 'यह फ़ोटो बहुत बड़ी है। छोटी फ़ोटो चुनें।' }
+          }
+        });
+      } else {
+        updateData.avatar = avatar;
+      }
+    }
+
+    // Only the digest frequency is user-editable; plan/expiry are set by payment.
+    if (subscription && subscription.reportFrequency) {
+      updateData['subscription.reportFrequency'] = subscription.reportFrequency;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      const current = await User.findById(req.userId);
+      return res.json({ success: true, data: { user: current ? current.toJSON() : null } });
+    }
 
     const user = await User.findByIdAndUpdate(
       req.userId,
       { $set: updateData },
-      { new: true }
+      { new: true, runValidators: true }
     );
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'USER_NOT_FOUND', message: { en: 'Account not found', hi: 'खाता नहीं मिला' } }
+      });
+    }
 
     res.json({
       success: true,
@@ -554,6 +623,57 @@ router.put('/profile', authMiddleware, async (req, res) => {
     res.status(500).json({
       success: false,
       error: { code: 'SERVER_ERROR', message: { en: 'Failed to update profile', hi: 'प्रोफ़ाइल अपडेट करने में विफल' } }
+    });
+  }
+});
+
+// Change password for a signed-in user
+router.post('/change-password', authMiddleware, [
+  body('currentPassword').notEmpty(),
+  body('newPassword').isLength({ min: 6 })
+], async (req, res) => {
+  try {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: { en: 'New password must be at least 6 characters', hi: 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए' }
+        }
+      });
+    }
+
+    const { currentPassword, newPassword } = req.body;
+    const user = await User.findById(req.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'USER_NOT_FOUND', message: { en: 'Account not found', hi: 'खाता नहीं मिला' } }
+      });
+    }
+
+    const matches = await user.comparePassword(currentPassword);
+    if (!matches) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'INVALID_PASSWORD', message: { en: 'Current password is incorrect', hi: 'वर्तमान पासवर्ड गलत है' } }
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: { en: 'Password changed successfully', hi: 'पासवर्ड सफलतापूर्वक बदल दिया गया' }
+    });
+  } catch (error) {
+    console.error('Change password error:', error);
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: { en: 'Failed to change password', hi: 'पासवर्ड बदलने में विफल' } }
     });
   }
 });

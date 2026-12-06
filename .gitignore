@@ -40,6 +40,17 @@ Thumbs.db
 *.tmp
 nul
 
+# Local build toolchain (portable JDK, gradle zip, ninja, archived scaffolds)
+.tools/
+.export-check/
+export-check/
+
+# Build artefacts
+*.apk
+MobilePlatform/android/.gradle/
+MobilePlatform/android/app/build/
+MobilePlatform/android/build/
+
 # Testing
 coverage/
 .nyc_output/
