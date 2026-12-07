@@ -136,6 +136,24 @@ export const alertAPI = {
   getAlert: (alertId) => api.get(`/alerts/${alertId}`)
 };
 
+export const subscriptionAPI = {
+  // Public plan catalogue (prices + Razorpay configuration flag)
+  getPlans: () => api.get('/subscription/plans'),
+  // Signed-in user's current plan
+  getStatus: () => api.get('/subscription/status'),
+  // Creates a Razorpay payment link for { plan: 'pro' | 'builder', period: 'monthly' | 'yearly' }
+  checkout: ({ plan, period }) => api.post('/subscription/checkout', { plan, period }),
+  // Confirms a payment link (or a payment id) and activates the plan
+  verify: ({ paymentLinkId, razorpayPaymentId }) =>
+    api.post('/subscription/verify', {
+      ...(paymentLinkId ? { paymentLinkId } : {}),
+      ...(razorpayPaymentId ? { razorpayPaymentId } : {})
+    }),
+  cancel: () => api.post('/subscription/cancel'),
+  // Emails the professional subsidence digest (Pro/Builder only)
+  sendDigest: () => api.post('/subscription/digest')
+};
+
 export const adminAPI = {
   seedDatabase: () => api.post('/admin/seed')
 };

@@ -74,6 +74,12 @@ const Landing = () => {
               <LanguageToggle className="text-sky-700 dark:text-sky-300" />
               <DarkModeToggle />
               <Link
+                to="/pricing"
+                className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium"
+              >
+                {language === 'hi' ? 'प्राइसिंग' : 'Pricing'}
+              </Link>
+              <Link
                 to="/login"
                 className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium"
               >
@@ -117,6 +123,9 @@ const Landing = () => {
                 <a href="#community" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
                   {language === 'hi' ? 'समुदाय' : 'Community'}
                 </a>
+                <Link to="/pricing" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
+                  {language === 'hi' ? 'प्राइसिंग और प्लान' : 'Pricing & plans'}
+                </Link>
                 <div className="flex items-center gap-2 pt-2 border-t border-sky-200 dark:border-gray-700">
                   <LanguageToggle className="text-sky-700 dark:text-sky-300" />
                 </div>
@@ -539,6 +548,13 @@ const Landing = () => {
               {language === 'hi' ? 'मुफ्त में रजिस्टर करें' : 'Register for Free'}
               <ChevronRight className="w-5 h-5" />
             </Link>
+            <Link
+              to="/pricing"
+              className="bg-white/10 backdrop-blur-sm border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white/20 transition inline-flex items-center justify-center gap-2"
+            >
+              {language === 'hi' ? 'प्राइसिंग देखें' : 'View pricing'}
+              <ChevronRight className="w-5 h-5" />
+            </Link>
             <a
               href="tel:2230133"
               className="bg-white/10 backdrop-blur-sm border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white/20 transition inline-flex items-center justify-center gap-2"
@@ -573,6 +589,7 @@ const Landing = () => {
                 <li><a href="#about" className="hover:text-white transition">{language === 'hi' ? 'परिचय' : 'About'}</a></li>
                 <li><a href="#technology" className="hover:text-white transition">{language === 'hi' ? 'तकनीक' : 'Technology'}</a></li>
                 <li><a href="#blog" className="hover:text-white transition">{language === 'hi' ? 'ब्लॉग' : 'Blog'}</a></li>
+                <li><Link to="/pricing" className="hover:text-white transition">{language === 'hi' ? 'प्राइसिंग / प्लान' : 'Pricing & plans'}</Link></li>
               </ul>
             </div>
             <div>
@@ -580,8 +597,8 @@ const Landing = () => {
               <ul className="space-y-2 text-sm text-gray-400">
                 <li><Link to="/login" className="hover:text-white transition">{language === 'hi' ? 'लॉगिन' : 'Login'}</Link></li>
                 <li><Link to="/register" className="hover:text-white transition">{language === 'hi' ? 'रजिस्टर' : 'Register'}</Link></li>
-                <li><a href="#" className="hover:text-white transition">{language === 'hi' ? 'सहायता केंद्र' : 'Help Center'}</a></li>
-                <li><a href="#" className="hover:text-white transition">{language === 'hi' ? 'संपर्क करें' : 'Contact Us'}</a></li>
+                <li><Link to="/contact" className="hover:text-white transition">{language === 'hi' ? 'संपर्क करें' : 'Contact Us'}</Link></li>
+                <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण' : 'Refund & Cancellation'}</Link></li>
               </ul>
             </div>
             <div>
@@ -590,6 +607,7 @@ const Landing = () => {
                 <li><Link to="/privacy-policy" className="hover:text-white transition">{language === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link></li>
                 <li><Link to="/terms-of-service" className="hover:text-white transition">{language === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}</Link></li>
                 <li><Link to="/cookie-policy" className="hover:text-white transition">{language === 'hi' ? 'कुकी नीति' : 'Cookie Policy'}</Link></li>
+                <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण नीति' : 'Refund & Cancellation Policy'}</Link></li>
                 <li className="flex items-center gap-2 pt-2 border-t border-gray-800">
                   <Phone className="w-4 h-4" />
                   <span>2230133</span>
@@ -621,6 +639,7 @@ const Landing = () => {
                   <li><a href="#about" className="hover:text-white transition">{language === 'hi' ? 'परिचय' : 'About'}</a></li>
                   <li><a href="#technology" className="hover:text-white transition">{language === 'hi' ? 'तकनीक' : 'Technology'}</a></li>
                   <li><a href="#blog" className="hover:text-white transition">{language === 'hi' ? 'ब्लॉग' : 'Blog'}</a></li>
+                  <li><Link to="/pricing" className="hover:text-white transition">{language === 'hi' ? 'प्राइसिंग / प्लान' : 'Pricing & plans'}</Link></li>
                 </ul>
               </div>
               <div>
@@ -628,8 +647,8 @@ const Landing = () => {
                 <ul className="space-y-2 text-xs text-gray-400">
                   <li><Link to="/login" className="hover:text-white transition">{language === 'hi' ? 'लॉगिन' : 'Login'}</Link></li>
                   <li><Link to="/register" className="hover:text-white transition">{language === 'hi' ? 'रजिस्टर' : 'Register'}</Link></li>
-                  <li><a href="#" className="hover:text-white transition">{language === 'hi' ? 'सहायता केंद्र' : 'Help Center'}</a></li>
-                  <li><a href="#" className="hover:text-white transition">{language === 'hi' ? 'संपर्क करें' : 'Contact Us'}</a></li>
+                  <li><Link to="/contact" className="hover:text-white transition">{language === 'hi' ? 'संपर्क करें' : 'Contact Us'}</Link></li>
+                  <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण' : 'Refund & Cancellation'}</Link></li>
                 </ul>
               </div>
             </div>
@@ -642,6 +661,7 @@ const Landing = () => {
                   <li><Link to="/privacy-policy" className="hover:text-white transition">{language === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link></li>
                   <li><Link to="/terms-of-service" className="hover:text-white transition">{language === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}</Link></li>
                   <li><Link to="/cookie-policy" className="hover:text-white transition">{language === 'hi' ? 'कुकी नीति' : 'Cookie Policy'}</Link></li>
+                  <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण नीति' : 'Refund & Cancellation Policy'}</Link></li>
                 </ul>
               </div>
               <div>

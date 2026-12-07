@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -12,6 +12,14 @@ const Login = () => {
   const { language } = useLanguage();
   const { login, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Where to land after a successful sign-in (e.g. /pro?redirect=/pro).
+  // Only same-app paths are accepted so the query string cannot be used as an open redirect.
+  const requestedRedirect = searchParams.get('redirect') || '';
+  const redirectTo = requestedRedirect.startsWith('/') && !requestedRedirect.startsWith('//')
+    ? requestedRedirect
+    : '/dashboard';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,7 +40,7 @@ const Login = () => {
     const result = await login(email, password);
     
     if (result.success) {
-      navigate('/dashboard');
+      navigate(redirectTo, { replace: true });
     } else {
       // Handle error message extraction properly
       let errorMessage = 'Login failed';
@@ -62,7 +70,7 @@ const Login = () => {
     const result = await signInWithGoogle();
 
     if (result.success) {
-      navigate('/dashboard');
+      navigate(redirectTo, { replace: true });
     } else {
       let errorMessage = 'Google Sign-in failed';
       if (result.error) {

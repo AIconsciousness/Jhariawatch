@@ -18,6 +18,9 @@ import PrivacyPolicy from './pages/PrivacyPolicy';
 import TermsOfService from './pages/TermsOfService';
 import CookiePolicy from './pages/CookiePolicy';
 import SatelliteData from './pages/SatelliteData';
+import Pricing from './pages/Pricing';
+import RefundPolicy from './pages/RefundPolicy';
+import Contact from './pages/Contact';
 import CookieConsentBanner from './components/CookieConsentBanner';
 
 const ProtectedRoute = ({ children }) => {
@@ -78,6 +81,11 @@ function App() {
         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="/terms-of-service" element={<TermsOfService />} />
         <Route path="/cookie-policy" element={<CookiePolicy />} />
+        <Route path="/pricing" element={<Pricing />} />
+        <Route path="/pro" element={<Pricing />} />
+        <Route path="/refund-policy" element={<RefundPolicy />} />
+        <Route path="/refunds" element={<Navigate to="/refund-policy" replace />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/dashboard" element={
           <ProtectedRoute>
             <Layout />

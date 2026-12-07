@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { User, Mail, Phone, Globe, Bell, LogOut, FileText, ChevronRight, Settings } from 'lucide-react';
+import { User, Mail, Phone, Globe, Bell, LogOut, FileText, ChevronRight, Settings, CreditCard } from 'lucide-react';
 import { reportAPI } from '../services/api';
 
 const Profile = () => {
@@ -96,6 +96,29 @@ const Profile = () => {
             </span>
           </button>
         </div>
+      </div>
+
+      <div className="px-4 mt-6">
+        <h2 className="text-lg font-bold text-gray-800 mb-3">
+          {language === 'hi' ? 'सदस्यता और बिलिंग' : 'Subscription & billing'}
+        </h2>
+        <Link
+          to="/pro"
+          className="bg-white rounded-xl shadow-sm p-4 flex items-center justify-between hover:bg-gray-50 transition"
+        >
+          <div className="flex items-center gap-3">
+            <CreditCard className="w-5 h-5 text-gray-400" />
+            <div className="text-left">
+              <p className="font-medium text-gray-800">
+                {language === 'hi' ? 'मेरा प्लान और रसीदें' : 'My plan & receipts'}
+              </p>
+              <p className="text-xs text-gray-500">
+                {language === 'hi' ? 'प्लान देखें, अपग्रेड करें या रद्द करें' : 'View, upgrade or cancel your plan'}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-gray-400" />
+        </Link>
       </div>
 
       <div className="px-4 mt-6">
