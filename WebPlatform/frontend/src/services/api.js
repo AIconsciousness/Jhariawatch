@@ -136,6 +136,11 @@ export const alertAPI = {
   getAlert: (alertId) => api.get(`/alerts/${alertId}`)
 };
 
+export const newsAPI = {
+  // Live Google News RSS proxy: whitelisted Jharia / subsidence coverage
+  getNews: (limit = 12) => api.get('/news', { params: { limit } })
+};
+
 export const subscriptionAPI = {
   // Public plan catalogue (prices + Razorpay configuration flag)
   getPlans: () => api.get('/subscription/plans'),

@@ -162,3 +162,85 @@ input:-webkit-autofill:focus {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ===== Landing page motion utilities ===== */
+/* Lightweight CSS-only effects: no extra dependency, all respect
+   prefers-reduced-motion at the bottom of this block. */
+
+@keyframes jwMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes jwGradientPan {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes jwPulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+  70% { box-shadow: 0 0 0 9px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+@keyframes jwBlob {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(26px, -22px, 0) scale(1.08); }
+}
+
+@keyframes jwShimmer {
+  100% { transform: translateX(100%); }
+}
+
+@keyframes jwSheen {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  60%, 100% { transform: translateX(220%) skewX(-18deg); }
+}
+
+.jw-marquee { overflow: hidden; }
+.jw-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: jwMarquee 46s linear infinite;
+}
+.jw-marquee:hover .jw-marquee-track { animation-play-state: paused; }
+
+.jw-gradient-text {
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: jwGradientPan 9s linear infinite;
+}
+
+.jw-pulse-dot { animation: jwPulseRing 2.4s ease-out infinite; }
+.jw-blob { animation: jwBlob 15s ease-in-out infinite; }
+.jw-blob-slow { animation: jwBlob 22s ease-in-out infinite reverse; }
+
+.jw-sheen { position: relative; overflow: hidden; }
+.jw-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  animation: jwSheen 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.jw-grid-mask {
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 40%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jw-marquee-track,
+  .jw-gradient-text,
+  .jw-pulse-dot,
+  .jw-blob,
+  .jw-blob-slow,
+  .jw-sheen::after,
+  .animate-float,
+  .animate-fade-in {
+    animation: none !important;
+  }
+}

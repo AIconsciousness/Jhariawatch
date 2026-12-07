@@ -21,6 +21,7 @@ import SatelliteData from './pages/SatelliteData';
 import Pricing from './pages/Pricing';
 import RefundPolicy from './pages/RefundPolicy';
 import Contact from './pages/Contact';
+import News from './pages/News';
 import CookieConsentBanner from './components/CookieConsentBanner';
 
 const ProtectedRoute = ({ children }) => {
@@ -86,6 +87,7 @@ function App() {
         <Route path="/refund-policy" element={<RefundPolicy />} />
         <Route path="/refunds" element={<Navigate to="/refund-policy" replace />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/news" element={<News />} />
         <Route path="/dashboard" element={
           <ProtectedRoute>
             <Layout />

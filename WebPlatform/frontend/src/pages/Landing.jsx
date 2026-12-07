@@ -1,718 +1,1201 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../context/LanguageContext';
-import { MapPin, Satellite, AlertTriangle, Shield, TrendingDown, Users, Phone, Menu, X, ChevronRight, BookOpen } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Languages,
+  MapPin,
+  Menu,
+  Mountain,
+  Newspaper,
+  Phone,
+  Radio,
+  RefreshCw,
+  Satellite,
+  ShieldCheck,
+  Siren,
+  Users,
+  X
+} from 'lucide-react';
 import LanguageToggle from '../components/LanguageToggle';
 import DarkModeToggle from '../components/DarkModeToggle';
 import AnimatedCounter from '../components/AnimatedCounter';
 import PWAInstallPrompt from '../components/PWAInstallPrompt';
-import { BUSINESS, allPhones, supportMailto, telHref } from '../config/business';
+import Reveal from '../components/Reveal';
+import NewsCard, { NewsSkeleton } from '../components/NewsCard';
+import { BUSINESS, allEmails, allPhones, supportMailto, telHref } from '../config/business';
+import { useNews, relativeTime } from '../hooks/useNews';
+import { useRiskStatistics, formatPopulation } from '../hooks/useRiskStatistics';
+
+const RISK_LEGEND = [
+  { key: 'critical', en: 'Critical', hi: 'गंभीर', bar: 'bg-red-500' },
+  { key: 'high', en: 'High', hi: 'उच्च', bar: 'bg-orange-500' },
+  { key: 'moderate', en: 'Moderate', hi: 'मध्यम', bar: 'bg-amber-400' },
+  { key: 'low', en: 'Low', hi: 'कम', bar: 'bg-lime-400' },
+  { key: 'stable', en: 'Stable', hi: 'स्थिर', bar: 'bg-emerald-500' }
+];
+
+const NAV_LINKS = [
+  { href: '#features', en: 'Features', hi: 'सुविधाएं' },
+  { href: '#technology', en: 'Technology', hi: 'तकनीक' },
+  { href: '#updates', en: 'News', hi: 'समाचार' },
+  { href: '#about', en: 'Why it matters', hi: 'क्यों जरूरी' },
+  { href: '#faq', en: 'FAQ', hi: 'सवाल-जवाब' }
+];
+
+const FEATURES = [
+  {
+    icon: Satellite,
+    tone: 'from-emerald-500 to-teal-500',
+    en: ['Sentinel-1 monitoring', 'Radar backscatter time-series from ESA Sentinel-1, processed on Google Earth Engine.'],
+    hi: ['सेंटिनल-1 निगरानी', 'ESA सेंटिनल-1 का रडार डेटा, Google Earth Engine पर प्रोसेस किया जाता है।']
+  },
+  {
+    icon: MapPin,
+    tone: 'from-sky-500 to-blue-500',
+    en: ['Risk map of the coalfield', 'Every mapped zone ranked critical to stable, with its rate of ground movement.'],
+    hi: ['कोयला क्षेत्र का जोखिम नक्शा', 'हर ज़ोन गंभीर से स्थिर तक वर्गीकृत, धंसाव दर के साथ।']
+  },
+  {
+    icon: Bell,
+    tone: 'from-amber-500 to-orange-500',
+    en: ['Alerts that reach you', 'Push notifications when risk in your area changes — no refreshing required.'],
+    hi: ['आप तक पहुंचने वाली चेतावनी', 'आपके क्षेत्र का जोखिम बदलते ही पुश सूचना — बार-बार देखने की ज़रूरत नहीं।']
+  },
+  {
+    icon: Camera,
+    tone: 'from-violet-500 to-purple-500',
+    en: ['Report a crack', 'Send a photo of a new crack or sinkhole so the next scan can prioritise it.'],
+    hi: ['दरार की रिपोर्ट', 'नई दरार या गड्ढे की फोटो भेजें, अगले स्कैन में उसे प्राथमिकता मिलेगी।']
+  },
+  {
+    icon: ShieldCheck,
+    tone: 'from-teal-500 to-emerald-500',
+    en: ['Safety guidance', 'What to do before, during and after a subsidence event, in plain language.'],
+    hi: ['सुरक्षा मार्गदर्शन', 'धंसाव से पहले, दौरान और बाद में क्या करें — आसान भाषा में।']
+  },
+  {
+    icon: Languages,
+    tone: 'from-rose-500 to-pink-500',
+    en: ['Hindi and English', 'The whole product — map labels, alerts, safety steps — in both languages.'],
+    hi: ['हिंदी और अंग्रेज़ी', 'पूरा ऐप — नक्शा, चेतावनी, सुरक्षा कदम — दोनों भाषाओं में।']
+  }
+];
+
+const FAQ_ITEMS = [
+  {
+    en: {
+      q: 'Is JhariaWatch free?',
+      a: 'Yes. A free account gives you the risk map, the assessment for your own location, alerts and the full safety guide. The Pro and Builder plans add e-mail digests, exportable data and API access — details on the pricing page.'
+    },
+    hi: {
+      q: 'क्या JhariaWatch मुफ़्त है?',
+      a: 'हाँ। मुफ़्त खाते में जोखिम नक्शा, आपके स्थान का आकलन, चेतावनियाँ और पूरी सुरक्षा गाइड शामिल है। Pro और Builder प्लान में ई-मेल डाइजेस्ट, डेटा एक्सपोर्ट और API एक्सेस मिलता है — विवरण प्राइसिंग पेज पर।'
+    }
+  },
+  {
+    en: {
+      q: 'Where does the subsidence data come from?',
+      a: 'From ESA Sentinel-1 radar scenes processed on Google Earth Engine, combined with our own risk-zone database for Jharia. Nothing is hand-typed — every figure on this page is read from the same API the app uses.'
+    },
+    hi: {
+      q: 'धंसाव का डेटा कहाँ से आता है?',
+      a: 'ESA सेंटिनल-1 रडार सीन से, जिन्हें Google Earth Engine पर प्रोसेस किया जाता है, और झरिया के हमारे जोखिम-ज़ोन डेटाबेस से। कुछ भी हाथ से नहीं लिखा जाता — इस पेज का हर आंकड़ा उसी API से आता है जो ऐप उपयोग करता है।'
+    }
+  },
+  {
+    en: {
+      q: 'How accurate are the rates?',
+      a: 'The live method uses radar backscatter amplitude, which gives roughly ±3–5 mm/yr at zone level. PS-InSAR interferometry — sub-millimetre, building-level — is in development and documented in the technology section.'
+    },
+    hi: {
+      q: 'दरें कितनी सटीक हैं?',
+      a: 'मौजूदा तरीका रडार बैकस्कैटर एम्पलीट्यूड पर आधारित है, जो ज़ोन स्तर पर लगभग ±3–5 मिमी/वर्ष सटीकता देता है। PS-InSAR इंटरफेरोमेट्री — सब-मिलीमीटर, इमारत स्तर — विकास में है और तकनीक सेक्शन में विस्तार से बताई गई है।'
+    }
+  },
+  {
+    en: {
+      q: 'Is this an official evacuation order?',
+      a: 'No. JhariaWatch is an information layer. For evacuation and compensation decisions, always follow the district administration, BCCL / Jharia Master Plan authorities and local emergency services.'
+    },
+    hi: {
+      q: 'क्या यह सरकारी विस्थापन आदेश है?',
+      a: 'नहीं। JhariaWatch एक सूचना परत है। विस्थापन और मुआवज़े के फैसलों के लिए हमेशा जिला प्रशासन, BCCL / झरिया मास्टर प्लान प्राधिकरण और स्थानीय आपातकालीन सेवाओं के निर्देश मानें।'
+    }
+  },
+  {
+    en: {
+      q: 'What is the news section?',
+      a: 'A live feed of Google News headlines about Jharia, coal-mine fires and land subsidence in India. Each card opens the original publisher. We do not write or edit those stories.'
+    },
+    hi: {
+      q: 'समाचार सेक्शन क्या है?',
+      a: 'झरिया, कोयला खदान आग और भारत में भूमि धंसाव से जुड़ी Google News की लाइव फ़ीड। हर कार्ड मूल प्रकाशक की साइट खोलता है। हम इन खबरों को लिखते या बदलते नहीं हैं।'
+    }
+  }
+];
 
 const Landing = () => {
-  const { t } = useTranslation();
   const { language } = useLanguage();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const hi = language === 'hi';
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
 
-  const features = [
-    {
-      icon: Satellite,
-      title: language === 'hi' ? 'PS-InSAR तकनीक' : 'PS-InSAR Technology',
-      description: language === 'hi'
-        ? 'सैटेलाइट डेटा का उपयोग करके सटीक भूमि धंसाव की निगरानी'
-        : 'Accurate land subsidence monitoring using satellite data'
-    },
-    {
-      icon: AlertTriangle,
-      title: language === 'hi' ? 'वास्तविक समय चेतावनी' : 'Real-time Alerts',
-      description: language === 'hi'
-        ? 'आपके क्षेत्र में जोखिम बढ़ने पर तुरंत सूचनाएं'
-        : 'Instant notifications when risk increases in your area'
-    },
-    {
-      icon: MapPin,
-      title: language === 'hi' ? 'जोखिम मानचित्र' : 'Risk Maps',
-      description: language === 'hi'
-        ? 'झरिया के सभी क्षेत्रों के लिए विस्तृत जोखिम मानचित्र'
-        : 'Detailed risk maps for all areas of Jharia'
-    },
-    {
-      icon: Shield,
-      title: language === 'hi' ? 'सुरक्षा सलाह' : 'Safety Guidelines',
-      description: language === 'hi'
-        ? 'आपातकालीन स्थिति में क्या करें की पूरी जानकारी'
-        : 'Complete information on what to do in emergencies'
-    }
-  ];
+  const {
+    items: news,
+    meta: newsMeta,
+    loading: newsLoading,
+    error: newsError,
+    refetch: refetchNews
+  } = useNews(6);
+  const { stats, loading: statsLoading, error: statsError, refetch: refetchStats } = useRiskStatistics();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const riskCounts = stats?.byRiskLevel || {};
+  const totalZones = Number(stats?.totalZones) || 0;
+  const maxRate = Number(stats?.maxSubsidenceRate) || 0;
+  const coveredArea = Math.round(Number(stats?.totalAffectedArea) || 0);
+  const populationLabel = formatPopulation(stats?.totalPopulationAtRisk);
+  const criticalZones = Number(riskCounts.critical) || 0;
+  const highZones = Number(riskCounts.high) || 0;
+  const [featureNews, ...restNews] = news;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-gray-900 transition-colors">
-      {/* Navbar - Sky Blue Theme */}
-      <nav className="fixed top-0 left-0 right-0 bg-sky-50/95 dark:bg-gray-800/95 backdrop-blur-sm shadow-sm z-50 border-b border-sky-100 dark:border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center gap-2">
-              <img src="/logo.png" alt="JhariaWatch" className="w-10 h-10 rounded-lg" />
-              <span className="text-xl font-bold text-sky-700 dark:text-sky-300">JhariaWatch</span>
-            </div>
+    <div className="min-h-screen bg-white text-slate-900 transition-colors dark:bg-gray-950 dark:text-gray-100">
+      {/* NAV */}
+      <header
+        className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ${
+          scrolled
+            ? 'border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-gray-800/80 dark:bg-gray-950/85'
+            : 'border-b border-transparent bg-transparent'
+        }`}
+      >
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="flex items-center gap-2.5">
+            <img src="/logo.png" alt={BUSINESS.brand} className="h-9 w-9 rounded-xl" />
+            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              {BUSINESS.brand}
+            </span>
+          </Link>
 
-            <div className="hidden md:flex items-center gap-4">
-              <a href="#features" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium">
-                {language === 'hi' ? 'सुविधाएं' : 'Features'}
-              </a>
-              <a href="#about" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium">
-                {language === 'hi' ? 'परिचय' : 'About'}
-              </a>
-              <a href="#technology" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium">
-                {language === 'hi' ? 'तकनीक' : 'Technology'}
-              </a>
-              <a href="#blog" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium">
-                {language === 'hi' ? 'ब्लॉग' : 'Blog'}
-              </a>
-              <a href="#community" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium">
-                {language === 'hi' ? 'समुदाय' : 'Community'}
-              </a>
-              <LanguageToggle className="text-sky-700 dark:text-sky-300" />
-              <DarkModeToggle />
-              <Link
-                to="/pricing"
-                className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium"
-              >
-                {language === 'hi' ? 'प्राइसिंग' : 'Pricing'}
-              </Link>
-              <Link
-                to="/login"
-                className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100 transition font-medium"
-              >
-                {language === 'hi' ? 'लॉगिन' : 'Login'}
-              </Link>
-              <Link
-                to="/register"
-                className="bg-gradient-to-r from-sky-500 to-blue-600 text-white px-6 py-2 rounded-lg hover:shadow-lg transition font-medium"
-              >
-                {language === 'hi' ? 'रजिस्टर करें' : 'Get Started'}
-              </Link>
-            </div>
-
-            <div className="flex items-center gap-2 md:hidden">
-              <DarkModeToggle />
-              <button
-                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 text-sky-700 dark:text-sky-300"
-              >
-                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Mobile Menu */}
-          {mobileMenuOpen && (
-            <div className="md:hidden py-4 border-t border-sky-200 dark:border-gray-700">
-              <div className="flex flex-col gap-4">
-                <a href="#features" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
-                  {language === 'hi' ? 'सुविधाएं' : 'Features'}
-                </a>
-                <a href="#about" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
-                  {language === 'hi' ? 'परिचय' : 'About'}
-                </a>
-                <a href="#technology" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
-                  {language === 'hi' ? 'तकनीक' : 'Technology'}
-                </a>
-                <a href="#blog" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
-                  {language === 'hi' ? 'ब्लॉग' : 'Blog'}
-                </a>
-                <a href="#community" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
-                  {language === 'hi' ? 'समुदाय' : 'Community'}
-                </a>
-                <Link to="/pricing" className="text-sky-700 dark:text-sky-300 hover:text-sky-900 dark:hover:text-sky-100" onClick={() => setMobileMenuOpen(false)}>
-                  {language === 'hi' ? 'प्राइसिंग और प्लान' : 'Pricing & plans'}
-                </Link>
-                <div className="flex items-center gap-2 pt-2 border-t border-sky-200 dark:border-gray-700">
-                  <LanguageToggle className="text-sky-700 dark:text-sky-300" />
-                </div>
-                <div className="flex gap-3">
-                  <Link to="/login" className="flex-1 text-center border border-sky-300 dark:border-gray-600 text-sky-700 dark:text-sky-300 px-4 py-2 rounded-lg hover:bg-sky-50 dark:hover:bg-gray-700 transition" onClick={() => setMobileMenuOpen(false)}>
-                    {language === 'hi' ? 'लॉगिन' : 'Login'}
-                  </Link>
-                  <Link to="/register" className="flex-1 text-center bg-gradient-to-r from-sky-500 to-blue-600 text-white px-4 py-2 rounded-lg hover:shadow-lg transition" onClick={() => setMobileMenuOpen(false)}>
-                    {language === 'hi' ? 'रजिस्टर करें' : 'Register'}
-                  </Link>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </nav>
-
-      {/* Hero Section */}
-      <section className="relative pt-20 pb-32 overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: 'url(/images/hero-bg.jpg)',
-            filter: 'brightness(0.7)'
-          }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-sky-900/40 to-blue-900/40 dark:from-gray-900/60 dark:to-gray-800/60" />
-
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20">
-          <div className="text-center text-white">
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold mb-6 animate-fade-in">
-              {language === 'hi'
-                ? 'झरिया में कोयला खदान धंसाव की निगरानी'
-                : 'Monitoring Coal Mine Subsidence in Jharia'}
-            </h1>
-            <p className="text-lg sm:text-xl md:text-2xl mb-8 text-gray-200 max-w-3xl mx-auto animate-fade-in-delay">
-              {language === 'hi'
-                ? 'उन्नत सैटेलाइट तकनीक से अपने घर और परिवार की सुरक्षा सुनिश्चित करें'
-                : 'Protect your home and family with advanced satellite technology'}
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center animate-fade-in-delay-2">
-              <Link
-                to="/register"
-                className="bg-white text-sky-600 px-8 py-4 rounded-lg font-semibold text-lg hover:shadow-2xl transition inline-flex items-center justify-center gap-2 transform hover:scale-105"
-              >
-                {language === 'hi' ? 'अभी शुरू करें' : 'Get Started Now'}
-                <ChevronRight className="w-5 h-5" />
-              </Link>
+          <nav className="hidden items-center gap-7 lg:flex">
+            {NAV_LINKS.map((link) => (
               <a
-                href="#about"
-                className="bg-white/10 backdrop-blur-sm border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white/20 transition inline-flex items-center justify-center"
+                key={link.href}
+                href={link.href}
+                className="relative text-sm font-medium text-slate-600 transition hover:text-slate-900 dark:text-gray-400 dark:hover:text-white"
               >
-                {language === 'hi' ? 'और जानें' : 'Learn More'}
+                {hi ? link.hi : link.en}
               </a>
-            </div>
-          </div>
-        </div>
-
-
-      </section>
-
-      {/* Features Section */}
-      <section id="features" className="py-20 bg-gray-50 dark:bg-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-4">
-              {language === 'hi' ? 'प्रमुख सुविधाएं' : 'Key Features'}
-            </h2>
-            <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-              {language === 'hi'
-                ? 'आधुनिक तकनीक से आपकी सुरक्षा सुनिश्चित करने के लिए'
-                : 'Modern technology to ensure your safety'}
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
-            {features.map((feature, index) => (
-              <div
-                key={index}
-                className="bg-white dark:bg-gray-700 p-6 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 group transform hover:-translate-y-2 animate-fade-in"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <div className="w-14 h-14 bg-gradient-to-br from-sky-500 to-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300">
-                  <feature.icon className="w-7 h-7 text-white" />
-                </div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{feature.title}</h3>
-                <p className="text-gray-600 dark:text-gray-300">{feature.description}</p>
-              </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* About/Problem Section */}
-      <section id="about" className="py-20 bg-white dark:bg-gray-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div className="order-2 md:order-1">
-              <img
-                src="/images/coalfield.jpg"
-                alt="Jharia Coalfield"
-                className="rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300"
-              />
-            </div>
-            <div className="order-1 md:order-2">
-              <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-6">
-                {language === 'hi' ? 'झरिया कोयला क्षेत्र की चुनौती' : 'The Jharia Coalfield Challenge'}
-              </h2>
-              <p className="text-lg text-gray-700 dark:text-gray-300 mb-4">
-                {language === 'hi'
-                  ? 'झरिया भारत का सबसे बड़ा कोकिंग कोल क्षेत्र है, लेकिन दशकों से भूमिगत आग और खदान धंसाव से हजारों लोगों की जान और संपत्ति खतरे में है।'
-                  : "Jharia is India's largest coking coal field, but decades of underground fires and mine subsidence have put thousands of lives and properties at risk."}
-              </p>
-              <p className="text-lg text-gray-700 dark:text-gray-300 mb-6">
-                {language === 'hi'
-                  ? 'JhariaWatch उन्नत सैटेलाइट तकनीक का उपयोग करके भूमि धंसाव की निगरानी करता है और समय पर चेतावनी प्रदान करता है।'
-                  : 'JhariaWatch uses advanced satellite technology to monitor land subsidence and provide timely warnings.'}
-              </p>
-              <div className="flex items-center gap-4 p-4 bg-red-50 dark:bg-red-900/20 rounded-lg border-l-4 border-red-500">
-                <AlertTriangle className="w-8 h-8 text-red-600 dark:text-red-400 flex-shrink-0" />
-                <p className="text-red-800 dark:text-red-200 font-medium">
-                  {language === 'hi'
-                    ? '450+ वर्ग किलोमीटर क्षेत्र जोखिम में • 10 लाख+ प्रभावित लोग'
-                    : '450+ sq km area at risk • 1M+ people affected'}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Technology Section */}
-      <section id="technology" className="py-20 bg-[#0d0f14] text-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-
-          <div className="mb-14 border-b border-white/10 pb-10">
-            <p className="text-[11px] font-mono text-stone-500 uppercase tracking-[0.18em] mb-3">
-              {language === 'hi' ? 'उपग्रह विश्लेषण पद्धति' : 'Satellite Monitoring Methodology'}
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold text-white leading-tight mb-4">
-              {language === 'hi' ? 'जमीन की हलचल हम कैसे मापते हैं' : 'How Ground Subsidence is Measured'}
-            </h2>
-            <p className="text-stone-400 text-base leading-relaxed max-w-2xl">
-              {language === 'hi'
-                ? 'JhariyaWatch ESA ke Sentinel-1 SAR satellite se data process karta hai via Google Earth Engine. Neeche current methodology aur planned precision upgrade ka transparent vivaran hai.'
-                : "JhariyaWatch processes radar data from ESA's Sentinel-1 satellite via Google Earth Engine. Below is a transparent account of the current methodology and the planned precision upgrade."}
-            </p>
-          </div>
-
-          <div className="mb-12">
-            <div className="flex items-baseline gap-5 mb-5">
-              <span className="text-[11px] font-mono text-stone-600 select-none">01</span>
-              <div>
-                <h3 className="text-xl font-semibold text-white">
-                  {language === 'hi' ? 'बैकस्कैटर एम्पलीट्यूड विश्लेषण' : 'Backscatter Amplitude Analysis'}
-                </h3>
-                <p className="text-[11px] font-mono text-stone-500 mt-1">
-                  Sentinel-1 GRD &middot; C-Band 5.6 GHz &middot; VV/VH &middot; 6-day revisit &middot; ±3-5 mm/yr
-                  <span className="text-stone-300 ml-2">{language === 'hi' ? '— अभी सक्रिय' : '— Currently active'}</span>
-                </p>
-              </div>
-            </div>
-            <p className="text-stone-300 text-sm leading-relaxed ml-9 mb-5">
-              {language === 'hi'
-                ? 'Sentinel-1 har 6 din mein Jharia ke upar se C-band microwave daalen jameen par bhejta hai aur reflected signal ki shakti — backscatter amplitude — record karta hai. Jab coal mine ke upar ki zameen dhansati hai, surface ki banavat aur dielectric properties badlati hain, jisse amplitude mein measurable parivartan aata hai. 32+ time-series scenes par per-pixel linear regression se dhansav dar mm/varsh mein nikali jati hai.'
-                : 'Every 6 days, Sentinel-1 passes over Jharia transmitting C-band microwave pulses. The reflected portion is recorded as the backscatter amplitude. When ground above a coal seam subsides, surface roughness and dielectric properties shift — producing a measurable amplitude change. Per-pixel linear regression across 32+ time-series scenes on Google Earth Engine yields a subsidence rate in mm/year per location.'}
-            </p>
-            <div className="ml-9 border-l border-white/10 pl-5 mb-5">
-              <p className="text-[10px] font-mono text-stone-600 uppercase tracking-widest mb-3">
-                {language === 'hi' ? 'प्रक्रिया पाइपलाइन' : 'Processing pipeline'}
-              </p>
-              {['Sentinel-1 GRD acquisition → Google Earth Engine import',
-                'VV/VH multi-temporal stack → Lee speckle filter',
-                'Per-pixel linear regression → subsidence rate (mm/yr)',
-                'Rate raster → risk zone classification → backend API'
-              ].map((s, i) => (
-                <div key={i} className="flex items-start gap-3 mb-2">
-                  <span className="font-mono text-[10px] text-stone-700 flex-shrink-0 mt-0.5">{String(i+1).padStart(2,'0')}.</span>
-                  <span className="text-stone-400 text-xs">{s}</span>
-                </div>
-              ))}
-            </div>
-            <p className="ml-9 text-[11px] text-stone-600 leading-relaxed">
-              <span className="text-stone-500">{language === 'hi' ? 'सीमा — ' : 'Limitation — '}</span>
-              {language === 'hi'
-                ? 'Yah apratyaksh maap hai. Amplitude parivartan, surface deformation ka proxy hai — direct displacement nahi. Uncertainty lagbhag ±5 mm hai. Zone-level risk mapping ke liye upayukt hai.'
-                : 'Amplitude change is a proxy for deformation, not direct displacement. Uncertainty is approximately ±5 mm. Suitable for zone-level risk mapping, not building-level precision.'}
-            </p>
-          </div>
-
-          <div className="border-t border-white/10 mb-12" />
-
-          <div className="mb-14">
-            <div className="flex items-baseline gap-5 mb-5">
-              <span className="text-[11px] font-mono text-stone-600 select-none">02</span>
-              <div>
-                <h3 className="text-xl font-semibold text-white">PS-InSAR Interferometry</h3>
-                <p className="text-[11px] font-mono text-stone-500 mt-1">
-                  Sentinel-1 SLC &middot; Phase analysis &middot; 20-30 scenes min. &middot; &lt;1 mm/yr
-                  <span className="text-stone-400 ml-2">{language === 'hi' ? '— विकास में' : '— In development'}</span>
-                </p>
-              </div>
-            </div>
-            <p className="text-stone-300 text-sm leading-relaxed ml-9 mb-5">
-              {language === 'hi'
-                ? 'PS-InSAR, amplitude ki bajay radar signal ke phase ka upyog karta hai. Do SAR acquisitions ke beech ka interferometric phase seedha line-of-sight displacement encode karta hai. Persistent Scatterers — imaartein, khambe, chattanein — wo bindu hain jinka phase varshon tak coherent rehta hai. Thousands aise binduon ko track karke sub-millimetre displacement time-series nikala jata hai.'
-                : 'PS-InSAR uses the phase of the complex SAR signal, not amplitude. The interferometric phase between two acquisitions directly encodes the line-of-sight displacement of the surface. Persistent Scatterers — building facades, pylons, exposed rock — maintain phase coherence over years. Tracking thousands of these points yields sub-millimetre displacement time-series at each PS location, far exceeding amplitude-based precision.'}
-            </p>
-            <div className="ml-9 border-l border-white/10 pl-5 mb-5">
-              <p className="text-[10px] font-mono text-stone-600 uppercase tracking-widest mb-3">
-                {language === 'hi' ? 'प्रक्रिया पाइपलाइन' : 'Processing pipeline'}
-              </p>
-              {['SLC stack (20+ scenes) → precise coregistration to single master',
-                'Amplitude dispersion index → Persistent Scatterer (PS) candidate selection',
-                'Differential interferograms for all pairs → SNAPHU phase unwrapping',
-                'Atmospheric Phase Screen (APS) removal → final mm/yr displacement velocity map'
-              ].map((s, i) => (
-                <div key={i} className="flex items-start gap-3 mb-2">
-                  <span className="font-mono text-[10px] text-stone-700 flex-shrink-0 mt-0.5">{String(i+1).padStart(2,'0')}.</span>
-                  <span className="text-stone-400 text-xs">{s}</span>
-                </div>
-              ))}
-            </div>
-            <p className="ml-9 text-[11px] text-stone-600 leading-relaxed">
-              <span className="text-stone-500">{language === 'hi' ? 'क्यों जरूरी — ' : 'Why this matters — '}</span>
-              {language === 'hi'
-                ? 'Backscatter zone-level jokhim pahchan ke liye kaafi hai. PS-InSAR pratyek imarat ke star par displacement map taiyar karega — jisse prabhavit parivaron ki sateek pahchan aur nikaasi sambhav hogi.'
-                : 'Backscatter is sufficient for zone-level risk identification. PS-InSAR will produce displacement maps at individual building resolution — enabling precise targeting of at-risk households and evidence-based evacuation planning.'}
-            </p>
-          </div>
-
-          <div className="border border-white/10 rounded-lg overflow-hidden">
-            <div className="bg-white/5 px-6 py-3 border-b border-white/10">
-              <p className="text-[10px] font-mono text-stone-500 uppercase tracking-widest">
-                {language === 'hi' ? 'तुलनात्मक सारांश' : 'Method Comparison'}
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-white/10">
-                    <th className="text-left px-6 py-3 font-mono text-[10px] text-stone-600 uppercase tracking-wider w-1/3">{language === 'hi' ? 'मापदंड' : 'Parameter'}</th>
-                    <th className="text-left px-5 py-3 font-mono text-[10px] text-stone-500 uppercase tracking-wider">{language === 'hi' ? 'बैकस्कैटर (चालू)' : 'Backscatter (Active)'}</th>
-                    <th className="text-left px-5 py-3 font-mono text-[10px] text-stone-500 uppercase tracking-wider">PS-InSAR ({language === 'hi' ? 'योजनाबद्ध' : 'Planned'})</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {[
-                    [language === 'hi' ? 'माप का आधार' : 'Measurement basis', 'Amplitude (reflected intensity)', 'Phase (wave shift)'],
-                    [language === 'hi' ? 'सटीकता' : 'Accuracy', '±3-5 mm/yr', '<1 mm/yr'],
-                    [language === 'hi' ? 'स्थानिक विभेदन' : 'Spatial detail', 'Zone-level (10 m pixel)', 'Point-level (individual PS)'],
-                    [language === 'hi' ? 'आवश्यक डेटा' : 'Required data', 'Sentinel-1 GRD', 'Sentinel-1 SLC (complex)'],
-                    [language === 'hi' ? 'न्यूनतम scenes' : 'Min. scenes', '6-10', '20-30'],
-                    [language === 'hi' ? 'स्थिति' : 'Status', 'Live', 'Development roadmap'],
-                  ].map(([p, b, ps], i) => (
-                    <tr key={i}>
-                      <td className="px-6 py-3 text-stone-600 font-mono text-[10px]">{p}</td>
-                      <td className="px-5 py-3 text-stone-300 text-xs">{b}</td>
-                      <td className="px-5 py-3 text-stone-300 text-xs">{ps}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-
-      {/* Blog Section */}
-      <section id="blog" className="py-20 bg-gray-50 dark:bg-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-sky-100 dark:bg-sky-900 rounded-full mb-4">
-              <BookOpen className="w-8 h-8 text-sky-600 dark:text-sky-400" />
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-4">
-              {language === 'hi' ? 'ब्लॉग और समाचार' : 'Blog & News'}
-            </h2>
-            <p className="text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-              {language === 'hi'
-                ? 'झरिया में धंसाव, सुरक्षा और नवीनतम अपडेट के बारे में जानें'
-                : 'Stay informed about subsidence, safety, and latest updates in Jharia'}
-            </p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-6">
-            {[1, 2, 3].map((item) => (
-              <div key={item} className="bg-white dark:bg-gray-700 rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-2">
-                <div className="h-48 bg-gradient-to-br from-sky-400 to-blue-500"></div>
-                <div className="p-6">
-                  <div className="text-xs text-sky-600 dark:text-sky-400 mb-2">Coming Soon</div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                    {language === 'hi' ? 'ब्लॉग पोस्ट शीर्षक' : 'Blog Post Title'}
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-300 text-sm">
-                    {language === 'hi' 
-                      ? 'यहाँ जल्द ही उपयोगी ब्लॉग पोस्ट और समाचार आएंगे...'
-                      : 'Useful blog posts and news coming soon...'}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Subsidence Impact Section */}
-      <section className="py-20 bg-white dark:bg-gray-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div className="order-2 md:order-1">
-              <img
-                src="/images/subsidence.jpg"
-                alt="Subsidence Impact"
-                className="rounded-2xl shadow-2xl transform hover:scale-105 transition-transform duration-300"
-              />
-            </div>
-            <div className="order-1 md:order-2">
-              <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-6">
-                {language === 'hi' ? 'भूमि धंसाव का प्रभाव' : 'Impact of Land Subsidence'}
-              </h2>
-              <div className="space-y-4">
-                <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-lg transition">
-                  <TrendingDown className="w-6 h-6 text-red-600 dark:text-red-400 flex-shrink-0 mt-1" />
-                  <div>
-                    <h4 className="font-bold text-gray-900 dark:text-white mb-1">
-                      {language === 'hi' ? 'संरचनात्मक क्षति' : 'Structural Damage'}
-                    </h4>
-                    <p className="text-gray-600 dark:text-gray-300">
-                      {language === 'hi'
-                        ? 'घरों और इमारतों में दरारें, झुकाव और गिरने का खतरा'
-                        : 'Cracks, tilting, and collapse risk for homes and buildings'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-lg transition">
-                  <Users className="w-6 h-6 text-orange-600 dark:text-orange-400 flex-shrink-0 mt-1" />
-                  <div>
-                    <h4 className="font-bold text-gray-900 dark:text-white mb-1">
-                      {language === 'hi' ? 'सामाजिक प्रभाव' : 'Social Impact'}
-                    </h4>
-                    <p className="text-gray-600 dark:text-gray-300">
-                      {language === 'hi'
-                        ? 'परिवारों का विस्थापन और आजीविका पर प्रभाव'
-                        : 'Displacement of families and impact on livelihoods'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-4 p-4 bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-lg transition">
-                  <AlertTriangle className="w-6 h-6 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-1" />
-                  <div>
-                    <h4 className="font-bold text-gray-900 dark:text-white mb-1">
-                      {language === 'hi' ? 'पर्यावरणीय खतरे' : 'Environmental Hazards'}
-                    </h4>
-                    <p className="text-gray-600 dark:text-gray-300">
-                      {language === 'hi'
-                        ? 'भूमिगत आग, प्रदूषण और जल स्रोतों को नुकसान'
-                        : 'Underground fires, pollution, and damage to water sources'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Community Section */}
-      <section id="community" className="py-20 bg-gray-50 dark:bg-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white mb-4">
-              {language === 'hi' ? 'समुदाय के साथ मिलकर' : 'Together with the Community'}
-            </h2>
-            <p className="text-lg sm:text-xl text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
-              {language === 'hi'
-                ? 'हम झरिया के लोगों को सशक्त बनाने और सुरक्षित भविष्य बनाने के लिए प्रतिबद्ध हैं'
-                : 'We are committed to empowering the people of Jharia and building a safer future'}
-            </p>
-          </div>
-          <div className="relative">
-            <img
-              src="/images/community.jpg"
-              alt="Community"
-              className="w-full h-96 object-cover rounded-2xl shadow-2xl"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent rounded-2xl flex items-end">
-              <div className="p-8 text-white">
-                <h3 className="text-2xl font-bold mb-2">
-                  {language === 'hi' ? '00 परिवार सुरक्षित' : '00+ Families Protected'}
-                </h3>
-                <p className="text-gray-200">
-                  {language === 'hi'
-                    ? 'JhariaWatch ने हजारों लोगों को समय पर चेतावनी प्रदान करके बचाया है'
-                    : 'JhariaWatch has saved thousands by providing timely warnings'}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-gradient-to-r from-sky-600 to-blue-600 dark:from-sky-700 dark:to-blue-700 text-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl sm:text-4xl font-bold mb-6">
-            {language === 'hi' ? 'आज ही सुरक्षा शुरू करें' : 'Start Protecting Today'}
-          </h2>
-          <p className="text-lg sm:text-xl mb-8 text-white/90">
-            {language === 'hi'
-              ? 'अपने और अपने परिवार की सुरक्षा के लिए अभी JhariaWatch से जुड़ें'
-              : 'Join JhariaWatch now to protect yourself and your family'}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link
-              to="/register"
-              className="bg-white text-sky-600 px-8 py-4 rounded-lg font-semibold text-lg hover:shadow-2xl transition inline-flex items-center justify-center gap-2 transform hover:scale-105"
-            >
-              {language === 'hi' ? 'मुफ्त में रजिस्टर करें' : 'Register for Free'}
-              <ChevronRight className="w-5 h-5" />
-            </Link>
             <Link
               to="/pricing"
-              className="bg-white/10 backdrop-blur-sm border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white/20 transition inline-flex items-center justify-center gap-2"
+              className="text-sm font-medium text-slate-600 transition hover:text-slate-900 dark:text-gray-400 dark:hover:text-white"
             >
-              {language === 'hi' ? 'प्राइसिंग देखें' : 'View pricing'}
-              <ChevronRight className="w-5 h-5" />
+              {hi ? 'प्राइसिंग' : 'Pricing'}
             </Link>
-            <a
-              href={telHref(allPhones()[0])}
-              className="bg-white/10 backdrop-blur-sm border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white/20 transition inline-flex items-center justify-center gap-2"
+          </nav>
+
+          <div className="hidden items-center gap-3 lg:flex">
+            <LanguageToggle className="text-slate-500 dark:text-gray-400" />
+            <DarkModeToggle />
+            <Link
+              to="/login"
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800"
             >
-              <Phone className="w-5 h-5" />
-              {language === 'hi' ? `हेल्पलाइन: ${allPhones()[0]}` : `Helpline: ${allPhones()[0]}`}
-            </a>
+              {hi ? 'लॉगिन' : 'Login'}
+            </Link>
+            <Link
+              to="/register"
+              className="group inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
+            >
+              {hi ? 'मुफ़्त खाता' : 'Get started'}
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-1 lg:hidden">
+            <DarkModeToggle />
+            <button
+              type="button"
+              onClick={() => setMenuOpen((value) => !value)}
+              aria-label={hi ? 'मेन्यू' : 'Menu'}
+              className="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+
+        <div
+          className={`overflow-hidden border-slate-200 bg-white/95 backdrop-blur-xl transition-all duration-300 dark:border-gray-800 dark:bg-gray-950/95 lg:hidden ${
+            menuOpen ? 'max-h-96 border-t' : 'max-h-0'
+          }`}
+        >
+          <div className="flex flex-col gap-1 px-4 py-3">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                {hi ? link.hi : link.en}
+              </a>
+            ))}
+            <Link
+              to="/pricing"
+              onClick={() => setMenuOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              {hi ? 'प्राइसिंग' : 'Pricing'}
+            </Link>
+            <Link
+              to="/news"
+              onClick={() => setMenuOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              {hi ? 'सभी समाचार' : 'All news'}
+            </Link>
+            <div className="mt-2 flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-gray-800">
+              <LanguageToggle className="text-slate-500 dark:text-gray-400" />
+              <Link
+                to="/login"
+                onClick={() => setMenuOpen(false)}
+                className="ml-auto rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-gray-700 dark:text-gray-300"
+              >
+                {hi ? 'लॉगिन' : 'Login'}
+              </Link>
+              <Link
+                to="/register"
+                onClick={() => setMenuOpen(false)}
+                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-slate-900"
+              >
+                {hi ? 'मुफ़्त खाता' : 'Get started'}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* HERO */}
+      <section className="relative isolate overflow-hidden bg-[#070b16] pb-20 pt-28 text-white sm:pb-24 sm:pt-32">
+        <div
+          className="jw-grid-mask pointer-events-none absolute inset-0 opacity-[0.22]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(148,163,184,0.32) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.32) 1px, transparent 1px)',
+            backgroundSize: '64px 64px'
+          }}
+        />
+        <div className="jw-blob pointer-events-none absolute -left-32 top-0 h-96 w-96 rounded-full bg-emerald-500/25 blur-[110px]" />
+        <div className="jw-blob-slow pointer-events-none absolute -right-24 top-24 h-80 w-80 rounded-full bg-sky-500/20 blur-[110px]" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-white dark:to-gray-950" />
+
+        <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:px-8">
+          <div>
+            <span className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300 backdrop-blur">
+              <span className="jw-pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              {hi ? 'सेंटिनल-1 · लाइव निगरानी' : 'Sentinel-1 · live monitoring'}
+            </span>
+
+            <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
+              {hi ? 'ज़मीन धंसने से पहले ' : 'Know the ground '}
+              <span className="jw-gradient-text bg-gradient-to-r from-emerald-300 via-teal-200 to-sky-300">
+                {hi ? 'जानिए' : 'before it moves'}
+              </span>
+            </h1>
+
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              {hi
+                ? 'झरिया कोयला क्षेत्र के लिए सैटेलाइट आधारित भूमि-धंसाव निगरानी। ज़ोन-वार जोखिम, आपके इलाके का आकलन, और समय पर चेतावनी — हिंदी और अंग्रेज़ी में।'
+                : 'Satellite-based land subsidence monitoring for the Jharia coalfield. Zone-level risk, an assessment for your own address, and timely alerts — in Hindi and English.'}
+            </p>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link
+                to="/register"
+                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-[0_18px_40px_-18px_rgba(16,185,129,0.85)] transition hover:bg-emerald-400"
+              >
+                {hi ? 'मुफ़्त में शुरू करें' : 'Start free — check my area'}
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
+              <a
+                href="#updates"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:border-white/35 hover:bg-white/10"
+              >
+                <Newspaper className="h-4 w-4" />
+                {hi ? 'आज की खबरें' : "Today's coalfield news"}
+              </a>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
+              {[
+                hi ? 'मुफ़्त प्लान उपलब्ध' : 'Free plan available',
+                hi ? 'कार्ड की ज़रूरत नहीं' : 'No card required',
+                hi ? 'हिंदी + English' : 'हिंदी + English'
+              ].map((line) => (
+                <span key={line} className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  {line}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative">
+            <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-emerald-500/25 via-transparent to-sky-500/25 blur-2xl" />
+            <div className="relative rounded-3xl border border-white/10 bg-white/[0.045] p-5 shadow-2xl backdrop-blur-xl sm:p-6">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                    {hi ? 'कोयला क्षेत्र स्थिति' : 'Coalfield snapshot'}
+                  </p>
+                  <p className="mt-1 font-mono text-[11px] text-slate-500">
+                    RiskZone API · {hi ? 'लाइव' : 'live'}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                  <Radio className="h-3 w-3" />
+                  {hi ? 'सक्रिय' : 'active'}
+                </span>
+              </div>
+
+              {statsLoading ? (
+                <div className="mt-5 space-y-3">
+                  {[0, 1, 2, 3].map((row) => (
+                    <div key={row} className="h-12 animate-pulse rounded-xl bg-white/5" />
+                  ))}
+                </div>
+              ) : statsError ? (
+                <div className="mt-5 rounded-2xl border border-white/10 bg-slate-950/40 p-4">
+                  <p className="text-xs leading-relaxed text-slate-400">
+                    {hi
+                      ? 'लाइव आंकड़े अभी उपलब्ध नहीं हैं। आपका अपना क्षेत्र जोखिम जांचने के लिए मुफ़्त खाता बनाएं।'
+                      : 'Live figures are unavailable right now. Create a free account to check the risk for your own location.'}
+                  </p>
+                  <div className="mt-3 flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={refetchStats}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/10"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      {hi ? 'फिर कोशिश' : 'Retry'}
+                    </button>
+                    <Link
+                      to="/register"
+                      className="text-[11px] font-semibold text-emerald-300 hover:text-emerald-200"
+                    >
+                      {hi ? 'मुफ़्त खाता' : 'Free account'}
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <dl className="mt-5 grid grid-cols-2 gap-3">
+                    {[
+                      {
+                        label: hi ? 'गंभीर ज़ोन' : 'Critical zones',
+                        value: criticalZones,
+                        accent: 'text-red-300'
+                      },
+                      {
+                        label: hi ? 'उच्च जोखिम ज़ोन' : 'High-risk zones',
+                        value: highZones,
+                        accent: 'text-orange-300'
+                      },
+                      {
+                        label: hi ? 'मैप क्षेत्र (किमी²)' : 'Mapped area (km²)',
+                        value: coveredArea,
+                        accent: 'text-sky-300'
+                      },
+                      {
+                        label: hi ? 'अधिकतम धंसाव' : 'Peak subsidence',
+                        value: Number(maxRate.toFixed(1)),
+                        suffix: ' mm/yr',
+                        accent: 'text-amber-300'
+                      }
+                    ].map((cell) => (
+                      <div
+                        key={cell.label}
+                        className="rounded-2xl border border-white/10 bg-slate-950/40 px-3.5 py-3"
+                      >
+                        <dd className={`text-xl font-bold ${cell.accent}`}>
+                          <AnimatedCounter end={cell.value} suffix={cell.suffix || ''} duration={1400} />
+                        </dd>
+                        <dt className="mt-0.5 text-[11px] font-medium leading-tight text-slate-400">
+                          {cell.label}
+                        </dt>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="mt-5">
+                    <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                      <span>{hi ? 'ज़ोन वितरण' : 'Zone distribution'}</span>
+                      <span>
+                        {totalZones} {hi ? 'ज़ोन' : 'zones'}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                      {RISK_LEGEND.map((item) => {
+                        const count = Number(riskCounts[item.key]) || 0;
+                        const width = totalZones ? (count / totalZones) * 100 : 0;
+                        if (!width) return null;
+                        return (
+                          <span
+                            key={item.key}
+                            className={`${item.bar} h-full transition-all duration-700`}
+                            style={{ width: `${width}%` }}
+                            title={`${hi ? item.hi : item.en}: ${count}`}
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1">
+                      {RISK_LEGEND.map((item) => (
+                        <span
+                          key={item.key}
+                          className="inline-flex items-center gap-1.5 text-[10px] text-slate-400"
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full ${item.bar}`} />
+                          {hi ? item.hi : item.en}
+                          <span className="text-slate-500">{Number(riskCounts[item.key]) || 0}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
+                    <p className="text-[11px] leading-snug text-slate-500">
+                      {populationLabel
+                        ? hi
+                          ? `मैप क्षेत्रों में ~${populationLabel} लोग`
+                          : `~${populationLabel} people in mapped zones`
+                        : hi
+                          ? 'आंकड़े लाइव API से आते हैं'
+                          : 'Numbers refresh from the live API'}
+                    </p>
+                    <Link
+                      to="/register"
+                      className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-emerald-300 transition hover:text-emerald-200"
+                    >
+                      {hi ? 'अपना क्षेत्र देखें' : 'Check my area'}
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+
+                </>
+              )}
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      {/* TICKER */}
+      {news.length > 0 ? (
+        <div className="border-b border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-950">
+          <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
+            <span className="flex flex-shrink-0 items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-red-600 dark:bg-red-500/10 dark:text-red-400">
+              <Activity className="h-3 w-3" />
+              {hi ? 'लाइव' : 'Live'}
+            </span>
+            <div className="jw-marquee relative min-w-0 flex-1">
+              <div className="jw-marquee-track gap-10">
+                {[...news, ...news].map((item, index) => (
+                  <a
+                    key={`${item.id}-${index}`}
+                    href={item.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="whitespace-nowrap text-xs font-medium text-slate-600 transition hover:text-slate-900 dark:text-gray-400 dark:hover:text-white"
+                  >
+                    {item.title}
+                    <span className="ml-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      {item.source}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+            <Link
+              to="/news"
+              className="hidden flex-shrink-0 items-center gap-1 text-[11px] font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400 sm:inline-flex"
+            >
+              {hi ? 'सभी खबरें' : 'All news'}
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
+      {/* FEATURES */}
+      <section id="features" className="relative bg-white py-20 dark:bg-gray-950 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <Reveal className="max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+              {hi ? 'क्या मिलता है' : 'What you get'}
+            </p>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+              {hi ? 'एक ऐप, पूरा जोखिम चित्र' : 'One app, the whole risk picture'}
+            </h2>
+            <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-gray-400">
+              {hi
+                ? 'सैटेलाइट डेटा से लेकर आपके मोहल्ले तक — हर परत एक ही जगह, बिना तकनीकी शब्दजाल के।'
+                : 'From satellite passes down to your own street — every layer in one place, without the jargon.'}
+            </p>
+          </Reveal>
+
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((feature, index) => {
+              const copy = hi ? feature.hi : feature.en;
+              const Icon = feature.icon;
+              return (
+                <Reveal key={copy[0]} delay={index * 70}>
+                  <div className="group h-full rounded-2xl border border-slate-200 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_50px_-30px_rgba(15,23,42,0.5)] dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700">
+                    <div
+                      className={`inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${feature.tone} text-white shadow-sm transition-transform duration-300 group-hover:scale-110`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
+                      {copy[0]}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
+                      {copy[1]}
+                    </p>
+                  </div>
+                </Reveal>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Footer - Improved Layout */}
-      <footer className="bg-gray-900 dark:bg-black text-white py-8 md:py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Desktop: Horizontal Layout */}
-          <div className="hidden md:grid grid-cols-5 gap-8 mb-8">
-            <div className="col-span-2">
-              <div className="flex items-center gap-2 mb-4">
-                <img src="/logo.png" alt="JhariaWatch" className="w-10 h-10 rounded-lg" />
-                <span className="text-xl font-bold">JhariaWatch</span>
-              </div>
-              <p className="text-sm text-gray-400">
-                {language === 'hi'
-                  ? 'झरिया में सुरक्षा और निगरानी के लिए आपका विश्वसनीय साथी'
-                  : 'Your trusted partner for safety and monitoring in Jharia'}
+      {/* STATS */}
+      <section className="relative overflow-hidden border-y border-slate-200 bg-slate-50 py-14 dark:border-gray-800 dark:bg-gray-900">
+        <div className="jw-blob pointer-events-none absolute -left-20 top-0 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                value: totalZones,
+                suffix: '',
+                label: hi ? 'मैप किए गए जोखिम ज़ोन' : 'Risk zones mapped',
+                icon: MapPin,
+                tone: 'text-emerald-600 dark:text-emerald-400'
+              },
+              {
+                value: coveredArea,
+                suffix: ' km²',
+                label: hi ? 'समीक्षित क्षेत्र' : 'Area under review',
+                icon: Mountain,
+                tone: 'text-sky-600 dark:text-sky-400'
+              },
+              {
+                value: Math.round(Number(stats?.totalPopulationAtRisk) || 0),
+                suffix: '',
+                label: hi ? 'मैप ज़ोन में रहने वाले लोग' : 'People in mapped zones',
+                icon: Users,
+                tone: 'text-amber-600 dark:text-amber-400'
+              },
+              {
+                value: Number(maxRate.toFixed(1)),
+                suffix: ' mm/yr',
+                label: hi ? 'अधिकतम धंसाव दर' : 'Peak subsidence rate',
+                icon: Siren,
+                tone: 'text-red-600 dark:text-red-400'
+              }
+            ].map((stat, index) => (
+              <Reveal key={stat.label} delay={index * 80}>
+                <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-950">
+                  <stat.icon className={`h-5 w-5 ${stat.tone}`} />
+                  <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                    {statsLoading ? (
+                      <span className="inline-block h-7 w-20 animate-pulse rounded bg-slate-100 dark:bg-gray-800" />
+                    ) : statsError ? (
+                      <span className="text-slate-300 dark:text-gray-600">—</span>
+                    ) : (
+                      <AnimatedCounter end={stat.value} suffix={stat.suffix} duration={1600} />
+                    )}
+                  </p>
+                  <p className="mt-1 text-xs font-medium leading-snug text-slate-500 dark:text-gray-400">
+                    {stat.label}
+                  </p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <p className="mt-5 text-[11px] text-slate-500 dark:text-gray-500">
+            {hi
+              ? 'स्रोत: /api/risk/statistics — वही डेटा जो डैशबोर्ड दिखाता है। सैटेलाइट प्रोसेसिंग: ESA सेंटिनल-1 · Google Earth Engine.'
+              : 'Source: /api/risk/statistics — the same numbers the dashboard renders. Satellite processing: ESA Sentinel-1 · Google Earth Engine.'}
+          </p>
+        </div>
+      </section>
+
+      {/* UPDATES */}
+      <section id="updates" className="bg-white py-20 dark:bg-gray-950 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <Reveal className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-red-600 dark:bg-red-500/10 dark:text-red-400">
+                <span className="jw-pulse-dot h-1.5 w-1.5 rounded-full bg-red-500" />
+                {hi ? 'लाइव समाचार' : 'Live news feed'}
+              </span>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+                {hi ? 'झरिया की ताज़ा खबरें' : 'Coalfield news & updates'}
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-gray-400">
+                {hi
+                  ? 'खदान आग, धंसाव, पुनर्वास और नीति से जुड़ी असली खबरें — सीधे Google News से। हर कार्ड मूल प्रकाशक पर खुलता है।'
+                  : 'Real coverage of mine fires, subsidence, rehabilitation and policy, pulled straight from Google News. Every card opens the original publisher.'}
               </p>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">{language === 'hi' ? 'त्वरित लिंक' : 'Quick Links'}</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
-                <li><a href="#features" className="hover:text-white transition">{language === 'hi' ? 'सुविधाएं' : 'Features'}</a></li>
-                <li><a href="#about" className="hover:text-white transition">{language === 'hi' ? 'परिचय' : 'About'}</a></li>
-                <li><a href="#technology" className="hover:text-white transition">{language === 'hi' ? 'तकनीक' : 'Technology'}</a></li>
-                <li><a href="#blog" className="hover:text-white transition">{language === 'hi' ? 'ब्लॉग' : 'Blog'}</a></li>
-                <li><Link to="/pricing" className="hover:text-white transition">{language === 'hi' ? 'प्राइसिंग / प्लान' : 'Pricing & plans'}</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">{language === 'hi' ? 'सहायता' : 'Support'}</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
-                <li><Link to="/login" className="hover:text-white transition">{language === 'hi' ? 'लॉगिन' : 'Login'}</Link></li>
-                <li><Link to="/register" className="hover:text-white transition">{language === 'hi' ? 'रजिस्टर' : 'Register'}</Link></li>
-                <li><Link to="/contact" className="hover:text-white transition">{language === 'hi' ? 'संपर्क करें' : 'Contact Us'}</Link></li>
-                <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण' : 'Refund & Cancellation'}</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">{language === 'hi' ? 'कानूनी & आपातकालीन' : 'Legal & Emergency'}</h4>
-              <ul className="space-y-2 text-sm text-gray-400">
-                <li><Link to="/privacy-policy" className="hover:text-white transition">{language === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link></li>
-                <li><Link to="/terms-of-service" className="hover:text-white transition">{language === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}</Link></li>
-                <li><Link to="/cookie-policy" className="hover:text-white transition">{language === 'hi' ? 'कुकी नीति' : 'Cookie Policy'}</Link></li>
-                <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण नीति' : 'Refund & Cancellation Policy'}</Link></li>
-                <li className="pt-2 border-t border-gray-800 space-y-2">
-                  {allPhones().map((number) => (
-                    <a
-                      key={number}
-                      href={telHref(number)}
-                      className="flex items-center gap-2 hover:text-white transition"
-                    >
-                      <Phone className="w-4 h-4" />
-                      <span>{number}</span>
-                    </a>
-                  ))}
-                  <a
-                    href={supportMailto('JhariaWatch support')}
-                    className="flex items-center gap-2 hover:text-white transition break-all"
-                  >
-                    {BUSINESS.supportEmail}
-                  </a>
-                </li>
-              </ul>
+            </Reveal>
+            <div className="flex flex-shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={refetchNews}
+                disabled={newsLoading}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-900"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${newsLoading ? 'animate-spin' : ''}`} />
+                {hi ? 'रीफ़्रेश' : 'Refresh'}
+              </button>
+              <Link
+                to="/news"
+                className="group inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
+              >
+                {hi ? 'सभी खबरें' : 'All updates'}
+                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
+              </Link>
             </div>
           </div>
 
-          {/* Mobile: Vertical Layout */}
-          <div className="md:hidden space-y-6 mb-8">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <img src="/logo.png" alt="JhariaWatch" className="w-10 h-10 rounded-lg" />
-                <span className="text-xl font-bold">JhariaWatch</span>
-              </div>
-              <p className="text-sm text-gray-400">
-                {language === 'hi'
-                  ? 'झरिया में सुरक्षा और निगरानी के लिए आपका विश्वसनीय साथी'
-                  : 'Your trusted partner for safety and monitoring in Jharia'}
-              </p>
-            </div>
-            
-            {/* Quick Links & Support - Horizontal */}
-            <div className="grid grid-cols-2 gap-6">
+          {newsError ? (
+            <div className="mt-8 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-500/30 dark:bg-amber-500/10">
+              <Siren className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
               <div>
-                <h4 className="font-bold mb-3 text-sm">{language === 'hi' ? 'त्वरित लिंक' : 'Quick Links'}</h4>
-                <ul className="space-y-2 text-xs text-gray-400">
-                  <li><a href="#features" className="hover:text-white transition">{language === 'hi' ? 'सुविधाएं' : 'Features'}</a></li>
-                  <li><a href="#about" className="hover:text-white transition">{language === 'hi' ? 'परिचय' : 'About'}</a></li>
-                  <li><a href="#technology" className="hover:text-white transition">{language === 'hi' ? 'तकनीक' : 'Technology'}</a></li>
-                  <li><a href="#blog" className="hover:text-white transition">{language === 'hi' ? 'ब्लॉग' : 'Blog'}</a></li>
-                  <li><Link to="/pricing" className="hover:text-white transition">{language === 'hi' ? 'प्राइसिंग / प्लान' : 'Pricing & plans'}</Link></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-bold mb-3 text-sm">{language === 'hi' ? 'सहायता' : 'Support'}</h4>
-                <ul className="space-y-2 text-xs text-gray-400">
-                  <li><Link to="/login" className="hover:text-white transition">{language === 'hi' ? 'लॉगिन' : 'Login'}</Link></li>
-                  <li><Link to="/register" className="hover:text-white transition">{language === 'hi' ? 'रजिस्टर' : 'Register'}</Link></li>
-                  <li><Link to="/contact" className="hover:text-white transition">{language === 'hi' ? 'संपर्क करें' : 'Contact Us'}</Link></li>
-                  <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण' : 'Refund & Cancellation'}</Link></li>
-                </ul>
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                  {hi ? 'खबरें अभी लोड नहीं हो पाईं' : 'Could not load the news feed'}
+                </p>
+                <p className="mt-1 text-sm text-amber-800/80 dark:text-amber-200/70">
+                  {hi
+                    ? 'Google News स्रोत से अस्थायी रुकावट। कुछ देर बाद रीफ़्रेश करें।'
+                    : 'Temporary interruption from the Google News source. Try refreshing in a moment.'}
+                </p>
               </div>
             </div>
+          ) : null}
 
-            {/* Legal & Emergency - Horizontal */}
-            <div className="grid grid-cols-2 gap-6 pt-4 border-t border-gray-800">
-              <div>
-                <h4 className="font-bold mb-3 text-sm">{language === 'hi' ? 'कानूनी' : 'Legal'}</h4>
-                <ul className="space-y-2 text-xs text-gray-400">
-                  <li><Link to="/privacy-policy" className="hover:text-white transition">{language === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link></li>
-                  <li><Link to="/terms-of-service" className="hover:text-white transition">{language === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}</Link></li>
-                  <li><Link to="/cookie-policy" className="hover:text-white transition">{language === 'hi' ? 'कुकी नीति' : 'Cookie Policy'}</Link></li>
-                  <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण नीति' : 'Refund & Cancellation Policy'}</Link></li>
-                </ul>
-              </div>
-              <div>
-                <h4 className="font-bold mb-3 text-sm">{language === 'hi' ? 'आपातकालीन' : 'Emergency'}</h4>
-                <div className="space-y-2 text-xs text-gray-400">
-                  {allPhones().map((number) => (
-                    <a
-                      key={number}
-                      href={telHref(number)}
-                      className="flex items-center gap-2 hover:text-white transition"
-                    >
-                      <Phone className="w-4 h-4" />
-                      <span>{number}</span>
-                    </a>
-                  ))}
-                  <a
-                    href={supportMailto('JhariaWatch support')}
-                    className="flex items-center gap-2 hover:text-white transition break-all"
-                  >
-                    {BUSINESS.supportEmail}
-                  </a>
-                  <p className="text-xs">
-                    {language === 'hi' ? 'सोम–शनि, 10:00–18:00 IST' : 'Mon–Sat, 10:00–18:00 IST'}
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {newsLoading && !featureNews ? (
+              <>
+                <NewsSkeleton variant="feature" />
+                {[0, 1, 2].map((key) => (
+                  <NewsSkeleton key={key} />
+                ))}
+              </>
+            ) : (
+              <>
+                {featureNews ? (
+                  <Reveal className="sm:col-span-2 lg:col-span-2">
+                    <NewsCard item={featureNews} language={language} variant="feature" />
+                  </Reveal>
+                ) : null}
+                {restNews.slice(0, 4).map((item, index) => (
+                  <Reveal key={item.id} delay={index * 60}>
+                    <NewsCard item={item} language={language} />
+                  </Reveal>
+                ))}
+              </>
+            )}
+          </div>
+
+          {newsMeta.fetchedAt ? (
+            <p className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-gray-500">
+              <Clock className="h-3.5 w-3.5" />
+              {hi ? 'अंतिम सिंक' : 'Last synced'} {relativeTime(newsMeta.fetchedAt, language)}
+              <span className="text-slate-400">·</span>
+              {newsMeta.cached
+                ? hi
+                  ? 'कैश्ड फ़ीड (15 मिनट)'
+                  : 'cached feed (15 min)'
+                : hi
+                  ? 'लाइव फ़ेच'
+                  : 'live fetch'}
+              <span className="text-slate-400">·</span>
+              {hi ? 'स्रोत: Google News' : 'Source: Google News'}
+            </p>
+          ) : null}
+
+        </div>
+      </section>
+
+      {/* TECHNOLOGY */}
+      <section id="technology" className="relative overflow-hidden bg-[#0d0f14] py-20 text-white sm:py-24">
+        <div className="jw-blob pointer-events-none absolute -right-24 top-10 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-stone-500">
+              {hi ? 'उपग्रह विश्लेषण पद्धति' : 'Satellite monitoring methodology'}
+            </p>
+            <h2 className="mt-3 text-3xl font-bold leading-tight text-white sm:text-4xl">
+              {hi ? 'जमीन की हलचल हम कैसे मापते हैं' : 'How ground subsidence is measured'}
+            </h2>
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-stone-400 sm:text-base">
+              {hi
+                ? 'JhariaWatch, ESA के Sentinel-1 SAR सैटेलाइट से डेटा Google Earth Engine पर प्रोसेस करता है। नीचे मौजूदा पद्धति और प्रस्तावित सटीकता-अपग्रेड का स्पष्ट विवरण है।'
+                : "JhariaWatch processes radar data from ESA's Sentinel-1 satellite on Google Earth Engine. Below is a transparent account of the current methodology and the planned precision upgrade."}
+            </p>
+          </Reveal>
+
+          <Reveal delay={80} className="mt-12">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 sm:p-7">
+              <div className="flex items-baseline gap-4">
+                <span className="font-mono text-[11px] text-stone-600">01</span>
+                <div>
+                  <h3 className="text-lg font-semibold text-white sm:text-xl">
+                    {hi ? 'बैकस्कैटर एम्पलीट्यूड विश्लेषण' : 'Backscatter amplitude analysis'}
+                  </h3>
+                  <p className="mt-1 font-mono text-[11px] text-stone-500">
+                    Sentinel-1 GRD &middot; C-band 5.6 GHz &middot; VV/VH &middot; 6-day revisit &middot; ±3-5 mm/yr
+                    <span className="ml-2 text-emerald-400">{hi ? '— सक्रिय' : '— currently active'}</span>
                   </p>
                 </div>
               </div>
+              <p className="mt-4 text-sm leading-relaxed text-stone-300">
+                {hi
+                  ? 'Sentinel-1 हर 6 दिन में झरिया के ऊपर से C-band माइक्रोवेव भेजता है और परावर्तित सिग्नल की शक्ति — बैकस्कैटर एम्पलीट्यूड — दर्ज करता है। कोयला सीम के ऊपर की ज़मीन धंसने पर सतह की बनावट और डाइइलेक्ट्रिक गुण बदलते हैं, जिससे एम्पलीट्यूड में मापनीय अंतर आता है। 32+ टाइम-सीरीज़ सीन पर प्रति-पिक्सेल लीनियर रिग्रेशन से धंसाव दर mm/वर्ष में निकाली जाती है।'
+                  : 'Every 6 days Sentinel-1 passes over Jharia transmitting C-band microwave pulses; the reflected portion is recorded as backscatter amplitude. When ground above a coal seam subsides, surface roughness and dielectric properties shift, producing a measurable amplitude change. Per-pixel linear regression across 32+ time-series scenes on Google Earth Engine yields a subsidence rate in mm/year per location.'}
+              </p>
+              <div className="mt-5 border-l border-white/10 pl-5">
+                <p className="mb-3 font-mono text-[10px] uppercase tracking-widest text-stone-600">
+                  {hi ? 'प्रक्रिया पाइपलाइन' : 'Processing pipeline'}
+                </p>
+                {[
+                  'Sentinel-1 GRD acquisition → Google Earth Engine import',
+                  'VV/VH multi-temporal stack → Lee speckle filter',
+                  'Per-pixel linear regression → subsidence rate (mm/yr)',
+                  'Rate raster → risk zone classification → backend API'
+                ].map((step, index) => (
+                  <div key={step} className="mb-2 flex items-start gap-3">
+                    <span className="mt-0.5 flex-shrink-0 font-mono text-[10px] text-stone-700">
+                      {String(index + 1).padStart(2, '0')}.
+                    </span>
+                    <span className="text-xs text-stone-400">{step}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+                <span className="text-stone-400">{hi ? 'सीमा — ' : 'Limitation — '}</span>
+                {hi
+                  ? 'यह अप्रत्यक्ष माप है। एम्पलीट्यूड परिवर्तन, सतह विरूपण का प्रॉक्सी है — सीधा विस्थापन नहीं। अनिश्चितता लगभग ±5 mm है। ज़ोन-स्तरीय जोखिम मैपिंग के लिए उपयुक्त।'
+                  : 'Amplitude change is a proxy for deformation, not direct displacement. Uncertainty is approximately ±5 mm. Suitable for zone-level risk mapping, not building-level precision.'}
+              </p>
+            </div>
+          </Reveal>
+
+          <Reveal delay={80} className="mt-5">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 sm:p-7">
+              <div className="flex items-baseline gap-4">
+                <span className="font-mono text-[11px] text-stone-600">02</span>
+                <div>
+                  <h3 className="text-lg font-semibold text-white sm:text-xl">PS-InSAR Interferometry</h3>
+                  <p className="mt-1 font-mono text-[11px] text-stone-500">
+                    Sentinel-1 SLC &middot; Phase analysis &middot; 20-30 scenes min. &middot; &lt;1 mm/yr
+                    <span className="ml-2 text-sky-400">{hi ? '— विकास में' : '— in development'}</span>
+                  </p>
+                </div>
+              </div>
+              <p className="mt-4 text-sm leading-relaxed text-stone-300">
+                {hi
+                  ? 'PS-InSAR एम्पलीट्यूड की बजाय रडार सिग्नल के फेज़ का उपयोग करता है। दो SAR अधिग्रहणों के बीच का इंटरफेरोमेट्रिक फेज़ सीधे लाइन-ऑफ-साइट विस्थापन को एनकोड करता है। Persistent Scatterers — इमारतें, खंभे, चट्टानें — वे बिंदु हैं जिनका फेज़ वर्षों तक सुसंगत रहता है। हज़ारों ऐसे बिंदुओं को ट्रैक करके सब-मिलीमीटर विस्थापन टाइम-सीरीज़ निकाली जाती है।'
+                  : 'PS-InSAR uses the phase of the complex SAR signal, not amplitude. The interferometric phase between two acquisitions directly encodes line-of-sight displacement. Persistent Scatterers — building facades, pylons, exposed rock — maintain phase coherence over years. Tracking thousands of these points yields sub-millimetre displacement time-series at each location, far exceeding amplitude-based precision.'}
+              </p>
+              <div className="mt-5 border-l border-white/10 pl-5">
+                <p className="mb-3 font-mono text-[10px] uppercase tracking-widest text-stone-600">
+                  {hi ? 'प्रक्रिया पाइपलाइन' : 'Processing pipeline'}
+                </p>
+                {[
+                  'SLC stack (20+ scenes) → precise coregistration to single master',
+                  'Amplitude dispersion index → Persistent Scatterer candidate selection',
+                  'Differential interferograms for all pairs → SNAPHU phase unwrapping',
+                  'Atmospheric Phase Screen removal → final mm/yr velocity map'
+                ].map((step, index) => (
+                  <div key={step} className="mb-2 flex items-start gap-3">
+                    <span className="mt-0.5 flex-shrink-0 font-mono text-[10px] text-stone-700">
+                      {String(index + 1).padStart(2, '0')}.
+                    </span>
+                    <span className="text-xs text-stone-400">{step}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-[11px] leading-relaxed text-stone-500">
+                <span className="text-stone-400">{hi ? 'क्यों जरूरी — ' : 'Why this matters — '}</span>
+                {hi
+                  ? 'बैकस्कैटर ज़ोन-स्तरीय जोखिम पहचान के लिए पर्याप्त है। PS-InSAR प्रत्येक इमारत के स्तर पर विस्थापन मैप तैयार करेगा — जिससे प्रभावित परिवारों की सटीक पहचान और निकासी योजना संभव होगी।'
+                  : 'Backscatter is sufficient for zone-level risk identification. PS-InSAR will produce displacement maps at individual building resolution, enabling precise targeting of at-risk households and evidence-based evacuation planning.'}
+              </p>
+            </div>
+          </Reveal>
+
+          <Reveal delay={120} className="mt-5">
+            <div className="overflow-hidden rounded-2xl border border-white/10">
+              <div className="border-b border-white/10 bg-white/5 px-6 py-3">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-stone-500">
+                  {hi ? 'तुलनात्मक सारांश' : 'Method comparison'}
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-white/10">
+                      <th className="w-1/3 px-6 py-3 text-left font-mono text-[10px] uppercase tracking-wider text-stone-600">
+                        {hi ? 'मापदंड' : 'Parameter'}
+                      </th>
+                      <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-wider text-stone-500">
+                        {hi ? 'बैकस्कैटर (चालू)' : 'Backscatter (active)'}
+                      </th>
+                      <th className="px-5 py-3 text-left font-mono text-[10px] uppercase tracking-wider text-stone-500">
+                        PS-InSAR ({hi ? 'योजनाबद्ध' : 'planned'})
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {[
+                      [hi ? 'माप का आधार' : 'Measurement basis', 'Amplitude (reflected intensity)', 'Phase (wave shift)'],
+                      [hi ? 'सटीकता' : 'Accuracy', '±3-5 mm/yr', '<1 mm/yr'],
+                      [hi ? 'स्थानिक विभेदन' : 'Spatial detail', 'Zone-level (10 m pixel)', 'Point-level (individual PS)'],
+                      [hi ? 'आवश्यक डेटा' : 'Required data', 'Sentinel-1 GRD', 'Sentinel-1 SLC (complex)'],
+                      [hi ? 'न्यूनतम सीन' : 'Min. scenes', '6-10', '20-30'],
+                      [hi ? 'स्थिति' : 'Status', hi ? 'लाइव' : 'Live', hi ? 'रोडमैप' : 'Roadmap']
+                    ].map(([label, current, planned]) => (
+                      <tr key={label}>
+                        <td className="px-6 py-3 font-mono text-[10px] text-stone-500">{label}</td>
+                        <td className="px-5 py-3 text-stone-300">{current}</td>
+                        <td className="px-5 py-3 text-stone-400">{planned}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </Reveal>
+
+        </div>
+      </section>
+
+      {/* ABOUTFAQ */}
+      <section id="about" className="bg-white py-20 dark:bg-gray-950 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-12 lg:grid-cols-2">
+            <Reveal>
+              <div className="relative">
+                <div className="overflow-hidden rounded-3xl border border-slate-200 dark:border-gray-800">
+                  <img
+                    src="/assets/opencast-coal-jharia.jpg"
+                    alt={hi ? 'झरिया में ओपनकास्ट कोयला खदान' : 'Opencast coal mine in Jharia'}
+                    className="h-72 w-full object-cover transition-transform duration-700 hover:scale-[1.03] sm:h-80"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="absolute -bottom-8 -right-4 w-40 overflow-hidden rounded-2xl border-4 border-white shadow-xl dark:border-gray-950 sm:-right-6 sm:w-48">
+                  <img
+                    src="/assets/jharia-fire.jpg"
+                    alt={hi ? 'झरिया में भूमिगत कोयला आग' : 'Underground coal fire in Jharia'}
+                    className="h-28 w-full object-cover sm:h-32"
+                    loading="lazy"
+                  />
+                </div>
+                <span className="absolute left-4 top-4 rounded-full bg-slate-950/70 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white backdrop-blur">
+                  {hi ? 'झरिया · धनबाद' : 'Jharia · Dhanbad'}
+                </span>
+              </div>
+            </Reveal>
+
+            <Reveal delay={100}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+                {hi ? 'क्यों जरूरी है' : 'Why it matters'}
+              </p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
+                {hi ? 'ज़मीन के नीचे आग, ऊपर घर' : 'Fire below, homes above'}
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-slate-600 dark:text-gray-400">
+                {hi
+                  ? 'झरिया भारत का सबसे बड़ा कोकिंग कोयला क्षेत्र है। 1916 से दर्ज भूमिगत आग और दशकों की खनन गतिविधि ने बस्तियों के नीचे की ज़मीन को कमज़ोर कर दिया है — दरारें, झुकाव और अचानक धंसाव आम बात हो गई है।'
+                  : 'Jharia holds India’s largest coking coal reserves. Underground fires documented since 1916 and a century of mining have weakened the ground under its settlements — cracks, tilting and sudden collapse are routine.'}
+              </p>
+              <p className="mt-3 text-base leading-relaxed text-slate-600 dark:text-gray-400">
+                {hi
+                  ? 'जानकारी समय पर मिले तो नुकसान टाला जा सकता है। इसीलिए हम सैटेलाइट डेटा को आसान भाषा में बदलकर सीधे उस परिवार तक पहुंचाते हैं जिसे इसकी सबसे ज़्यादा जरूरत है।'
+                  : 'Timely information is what turns a disaster into a close call. That is why we translate satellite data into plain language and push it straight to the families who need it most.'}
+              </p>
+
+              <div className="mt-7 space-y-3">
+                {[
+                  {
+                    icon: Mountain,
+                    title: hi ? 'संरचनात्मक क्षति' : 'Structural damage',
+                    body: hi
+                      ? 'घरों और इमारतों में दरारें, झुकाव और गिरने का खतरा'
+                      : 'Cracks, tilting and collapse risk for homes and buildings'
+                  },
+                  {
+                    icon: Users,
+                    title: hi ? 'सामाजिक प्रभाव' : 'Social impact',
+                    body: hi
+                      ? 'परिवारों का विस्थापन और आजीविका पर असर'
+                      : 'Displacement of families and impact on livelihoods'
+                  },
+                  {
+                    icon: Siren,
+                    title: hi ? 'पर्यावरणीय खतरे' : 'Environmental hazards',
+                    body: hi
+                      ? 'भूमिगत आग, प्रदूषण और जल स्रोतों को नुकसान'
+                      : 'Underground fires, pollution and damage to water sources'
+                  }
+                ].map((item) => (
+                  <div
+                    key={item.title}
+                    className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-slate-300 hover:bg-white dark:border-gray-800 dark:bg-gray-900/60 dark:hover:border-gray-700"
+                  >
+                    <item.icon className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.title}</p>
+                      <p className="mt-0.5 text-sm text-slate-600 dark:text-gray-400">{item.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Reveal>
+          </div>
+
+          <div id="faq" className="mt-24 grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+            <Reveal>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+                FAQ
+              </p>
+              <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {hi ? 'अक्सर पूछे जाने वाले सवाल' : 'Questions people actually ask'}
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
+                {hi
+                  ? 'कुछ और पूछना है? हमें कॉल करें या ई-मेल भेजें — संपर्क विवरण नीचे हैं।'
+                  : 'Something else on your mind? Call or e-mail us — the details are in the footer below.'}
+              </p>
+              <Link
+                to="/contact"
+                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400"
+              >
+                {hi ? 'संपर्क करें' : 'Contact us'}
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </Reveal>
+
+            <div className="space-y-3">
+              {FAQ_ITEMS.map((entry, index) => {
+                const copy = hi ? entry.hi : entry.en;
+                const open = openFaq === index;
+                return (
+                  <Reveal key={copy.q} delay={index * 60}>
+                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaq(open ? -1 : index)}
+                        aria-expanded={open}
+                        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
+                      >
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {copy.q}
+                        </span>
+                        <ChevronDown
+                          className={`h-4 w-4 flex-shrink-0 text-slate-400 transition-transform duration-300 ${
+                            open ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      <div
+                        className={`grid transition-all duration-300 ease-out ${
+                          open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                        }`}
+                      >
+                        <div className="overflow-hidden">
+                          <p className="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
+                            {copy.a}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </Reveal>
+                );
+              })}
             </div>
           </div>
 
-          <div className="border-t border-gray-800 pt-6 md:pt-8 text-center text-sm text-gray-400">
-            <p>&copy; 2024 JhariaWatch. {language === 'hi' ? 'सर्वाधिकार सुरक्षित।' : 'All rights reserved.'}</p>
+        </div>
+      </section>
+
+      {/* CTAFOOTER */}
+      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-teal-600 to-sky-700 py-16 text-white sm:py-20">
+        <div className="jw-grid-mask pointer-events-none absolute inset-0 opacity-20"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(255,255,255,0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.35) 1px, transparent 1px)',
+            backgroundSize: '48px 48px'
+          }}
+        />
+        <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
+          <Reveal>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              {hi ? 'आज ही अपने क्षेत्र का जोखिम देखें' : 'Check your area’s risk today'}
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-white/85 sm:text-base">
+              {hi
+                ? 'मुफ़्त खाता बनाइए, अपना स्थान जोड़िए और तुरंत जानिए आपका मोहल्ला किस जोखिम श्रेणी में है — साथ में सुरक्षा कदम और लाइव खबरें।'
+                : 'Create a free account, add your location, and immediately see which risk band your neighbourhood falls in — along with safety steps and live news.'}
+            </p>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                to="/register"
+                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-emerald-800 shadow-lg transition hover:bg-emerald-50"
+              >
+                {hi ? 'मुफ़्त खाता बनाएं' : 'Create free account'}
+                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
+              <Link
+                to="/pricing"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                {hi ? 'प्लान और कीमत' : 'Plans & pricing'}
+              </Link>
+              <a
+                href={telHref(allPhones()[0])}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
+              >
+                <Phone className="h-4 w-4" />
+                {allPhones()[0]}
+              </a>
+            </div>
+            <p className="mt-5 text-xs text-white/70">
+              {hi ? 'सोम–शनि, 10:00–18:00 IST' : 'Mon–Sat, 10:00–18:00 IST'} ·{' '}
+              {hi ? 'आपातकाल में पहले स्थानीय प्रशासन को सूचित करें' : 'In an emergency, alert local authorities first'}
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
+      <footer className="bg-[#070b16] py-14 text-slate-400">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="lg:col-span-2">
+              <div className="flex items-center gap-2.5">
+                <img src="/logo.png" alt={BUSINESS.brand} className="h-9 w-9 rounded-xl" />
+                <span className="text-lg font-bold text-white">{BUSINESS.brand}</span>
+              </div>
+              <p className="mt-3 max-w-sm text-sm leading-relaxed">{BUSINESS.productSummary}</p>
+              <p className="mt-4 text-[11px] uppercase tracking-[0.12em] text-slate-500">
+                {BUSINESS.productType} &bull; {BUSINESS.legalName}
+              </p>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
+                {hi ? 'उत्पाद' : 'Product'}
+              </h4>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li><a href="#features" className="transition hover:text-white">{hi ? 'सुविधाएं' : 'Features'}</a></li>
+                <li><a href="#technology" className="transition hover:text-white">{hi ? 'तकनीक' : 'Technology'}</a></li>
+                <li><Link to="/pricing" className="transition hover:text-white">{hi ? 'प्राइसिंग' : 'Pricing'}</Link></li>
+                <li><Link to="/register" className="transition hover:text-white">{hi ? 'मुफ़्त खाता' : 'Free account'}</Link></li>
+                <li><Link to="/dashboard" className="transition hover:text-white">{hi ? 'डैशबोर्ड' : 'Dashboard'}</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
+                {hi ? 'समाचार' : 'News'}
+              </h4>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li><a href="#updates" className="transition hover:text-white">{hi ? 'ताज़ा खबरें' : 'Latest updates'}</a></li>
+                <li><Link to="/news" className="transition hover:text-white">{hi ? 'सभी खबरें' : 'All news'}</Link></li>
+                <li><a href="#faq" className="transition hover:text-white">FAQ</a></li>
+                <li><Link to="/contact" className="transition hover:text-white">{hi ? 'संपर्क' : 'Contact'}</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
+                {hi ? 'कानूनी' : 'Legal'}
+              </h4>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li><Link to="/terms-of-service" className="transition hover:text-white">{hi ? 'सेवा की शर्तें' : 'Terms of service'}</Link></li>
+                <li><Link to="/privacy-policy" className="transition hover:text-white">{hi ? 'गोपनीयता नीति' : 'Privacy policy'}</Link></li>
+                <li><Link to="/refund-policy" className="transition hover:text-white">{hi ? 'रिफंड नीति' : 'Refund policy'}</Link></li>
+                <li><Link to="/cookie-policy" className="transition hover:text-white">{hi ? 'कुकी नीति' : 'Cookie policy'}</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
+                {hi ? 'संपर्क' : 'Contact'}
+              </h4>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                {allPhones().map((number) => (
+                  <li key={number}>
+                    <a href={telHref(number)} className="inline-flex items-center gap-2 transition hover:text-white">
+                      <Phone className="h-3.5 w-3.5 flex-shrink-0" />
+                      {number}
+                    </a>
+                  </li>
+                ))}
+                {allEmails().map((email, index) => (
+                  <li key={email}>
+                    <a
+                      href={index === 0 ? supportMailto('JhariaWatch support') : `mailto:${email}`}
+                      className="inline-flex items-start gap-2 break-all transition hover:text-white"
+                    >
+                      <span className="mt-1.5 h-1 w-1 flex-shrink-0 rounded-full bg-slate-600" />
+                      {email}
+                    </a>
+                  </li>
+                ))}
+                <li className="text-xs text-slate-500">{BUSINESS.supportHours}</li>
+              </ul>
+            </div>
           </div>
+
+          <div className="mt-12 flex flex-col gap-4 border-t border-white/10 pt-6 text-[11px] leading-relaxed text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-2">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-emerald-400" />
+              {hi
+                ? `भुगतान ${BUSINESS.paymentPartner} के सुरक्षित चेकआउट से होते हैं (UPI, कार्ड, नेटबैंकिंग)। हम आपके कार्ड का विवरण कभी सेव नहीं करते।`
+                : `Payments are processed by ${BUSINESS.paymentPartner} (UPI, cards, netbanking). We never see or store your card details.`}
+            </p>
+            <p className="flex-shrink-0">
+              &copy; {new Date().getFullYear()} {BUSINESS.legalName}.{' '}
+              {hi ? 'सर्वाधिकार सुरक्षित।' : 'All rights reserved.'}
+            </p>
+          </div>
+
         </div>
       </footer>
 
-      {/* PWA Install Prompt */}
       <PWAInstallPrompt />
     </div>
   );
