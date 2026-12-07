@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { BUSINESS, businessAddress, supportMailto } from '../config/business';
+import { BUSINESS, businessAddress, allEmails, allPhones, supportMailto, telHref } from '../config/business';
 import { Clock, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
 
 /**
@@ -56,20 +56,25 @@ const SiteFooter = () => {
           <div>
             <h4 className="font-bold mb-4">{hi ? 'संपर्क' : 'Contact'}</h4>
             <ul className="space-y-3 text-sm text-gray-400">
-              <li className="flex items-start gap-2">
-                <Mail className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                <a href={supportMailto('JhariaWatch support')} className="hover:text-white transition break-all">
-                  {BUSINESS.supportEmail}
-                </a>
-              </li>
-              {BUSINESS.phone && (
-                <li className="flex items-start gap-2">
-                  <Phone className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                  <a href={`tel:${BUSINESS.phone.replace(/\s/g, '')}`} className="hover:text-white transition">
-                    {BUSINESS.phone}
+              {allEmails().map((email, index) => (
+                <li key={email} className="flex items-start gap-2">
+                  <Mail className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                  <a
+                    href={index === 0 ? supportMailto('JhariaWatch support') : `mailto:${email}`}
+                    className="hover:text-white transition break-all"
+                  >
+                    {email}
                   </a>
                 </li>
-              )}
+              ))}
+              {allPhones().map((number) => (
+                <li key={number} className="flex items-start gap-2">
+                  <Phone className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                  <a href={telHref(number)} className="hover:text-white transition">
+                    {number}
+                  </a>
+                </li>
+              ))}
               <li className="flex items-start gap-2">
                 <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" />
                 <span>{address}</span>
@@ -79,7 +84,9 @@ const SiteFooter = () => {
                 <span>{BUSINESS.supportHours}</span>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-white transition">{hi ? 'संपर्क पेज' : 'Contact page'}</Link>
+                <Link to="/contact" className="hover:text-white transition">
+                  {hi ? 'संपर्क पेज' : 'Contact page'}
+                </Link>
               </li>
             </ul>
           </div>

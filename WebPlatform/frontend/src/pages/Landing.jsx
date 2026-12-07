@@ -7,6 +7,7 @@ import LanguageToggle from '../components/LanguageToggle';
 import DarkModeToggle from '../components/DarkModeToggle';
 import AnimatedCounter from '../components/AnimatedCounter';
 import PWAInstallPrompt from '../components/PWAInstallPrompt';
+import { BUSINESS, allPhones, supportMailto, telHref } from '../config/business';
 
 const Landing = () => {
   const { t } = useTranslation();
@@ -556,11 +557,11 @@ const Landing = () => {
               <ChevronRight className="w-5 h-5" />
             </Link>
             <a
-              href="tel:2230133"
+              href={telHref(allPhones()[0])}
               className="bg-white/10 backdrop-blur-sm border-2 border-white text-white px-8 py-4 rounded-lg font-semibold text-lg hover:bg-white/20 transition inline-flex items-center justify-center gap-2"
             >
               <Phone className="w-5 h-5" />
-              {language === 'hi' ? 'हेल्पलाइन: 2230133' : 'Helpline: 2230133'}
+              {language === 'hi' ? `हेल्पलाइन: ${allPhones()[0]}` : `Helpline: ${allPhones()[0]}`}
             </a>
           </div>
         </div>
@@ -608,9 +609,23 @@ const Landing = () => {
                 <li><Link to="/terms-of-service" className="hover:text-white transition">{language === 'hi' ? 'सेवा की शर्तें' : 'Terms of Service'}</Link></li>
                 <li><Link to="/cookie-policy" className="hover:text-white transition">{language === 'hi' ? 'कुकी नीति' : 'Cookie Policy'}</Link></li>
                 <li><Link to="/refund-policy" className="hover:text-white transition">{language === 'hi' ? 'रिफंड और रद्दीकरण नीति' : 'Refund & Cancellation Policy'}</Link></li>
-                <li className="flex items-center gap-2 pt-2 border-t border-gray-800">
-                  <Phone className="w-4 h-4" />
-                  <span>2230133</span>
+                <li className="pt-2 border-t border-gray-800 space-y-2">
+                  {allPhones().map((number) => (
+                    <a
+                      key={number}
+                      href={telHref(number)}
+                      className="flex items-center gap-2 hover:text-white transition"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>{number}</span>
+                    </a>
+                  ))}
+                  <a
+                    href={supportMailto('JhariaWatch support')}
+                    className="flex items-center gap-2 hover:text-white transition break-all"
+                  >
+                    {BUSINESS.supportEmail}
+                  </a>
                 </li>
               </ul>
             </div>
@@ -667,12 +682,24 @@ const Landing = () => {
               <div>
                 <h4 className="font-bold mb-3 text-sm">{language === 'hi' ? 'आपातकालीन' : 'Emergency'}</h4>
                 <div className="space-y-2 text-xs text-gray-400">
-                  <p className="flex items-center gap-2">
-                    <Phone className="w-4 h-4" />
-                    <span>2230133</span>
-                  </p>
+                  {allPhones().map((number) => (
+                    <a
+                      key={number}
+                      href={telHref(number)}
+                      className="flex items-center gap-2 hover:text-white transition"
+                    >
+                      <Phone className="w-4 h-4" />
+                      <span>{number}</span>
+                    </a>
+                  ))}
+                  <a
+                    href={supportMailto('JhariaWatch support')}
+                    className="flex items-center gap-2 hover:text-white transition break-all"
+                  >
+                    {BUSINESS.supportEmail}
+                  </a>
                   <p className="text-xs">
-                    {language === 'hi' ? '24/7 उपलब्ध' : '24/7 Available'}
+                    {language === 'hi' ? 'सोम–शनि, 10:00–18:00 IST' : 'Mon–Sat, 10:00–18:00 IST'}
                   </p>
                 </div>
               </div>

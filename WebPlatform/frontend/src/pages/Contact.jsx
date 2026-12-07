@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { BUSINESS, businessAddress, supportMailto, websiteHost } from '../config/business';
+import { BUSINESS, businessAddress, allEmails, allPhones, supportMailto, telHref, websiteHost } from '../config/business';
 import PublicHeader from '../components/PublicHeader';
 import SiteFooter from '../components/SiteFooter';
 import { Clock, Mail, MapPin, MessageSquare, Phone, Receipt, ShieldCheck } from 'lucide-react';
@@ -17,6 +17,11 @@ const Contact = () => {
     return () => { document.title = previous; };
   }, [hi]);
 
+  const mailLink = (email, subject) => ({
+    label: email,
+    href: email === BUSINESS.supportEmail ? supportMailto(subject) : `mailto:${email}`
+  });
+
   const cards = [
     {
       icon: Mail,
@@ -24,7 +29,7 @@ const Contact = () => {
       body: hi
         ? 'ऐप, डेटा, रिपोर्ट और खाते से जुड़े सवाल। हम कार्यदिवसों में उत्तर देते हैं।'
         : 'Questions about the app, data, reports or your account. We reply on business days.',
-      action: { label: BUSINESS.supportEmail, href: supportMailto('JhariaWatch support') }
+      actions: allEmails().map((email) => mailLink(email, 'JhariaWatch support'))
     },
     {
       icon: Receipt,
@@ -32,7 +37,9 @@ const Contact = () => {
       body: hi
         ? 'रसीद, GST इनवॉइस, डुप्लिकेट भुगतान या रिफंड के लिए लिखें — payment id साथ भेजें।'
         : 'Receipts, GST invoices, duplicate payments or refunds — please include your payment id.',
-      action: { label: BUSINESS.billingEmail, href: supportMailto('Billing / refund query — JhariaWatch') }
+      actions: allEmails().map((email) =>
+        mailLink(email, 'Billing / refund query — JhariaWatch')
+      )
     },
     {
       icon: ShieldCheck,
@@ -40,19 +47,15 @@ const Contact = () => {
       body: hi
         ? 'अपना डेटा देखने, सुधारने या हटाने के अनुरोध के लिए।'
         : 'Requests to access, correct or delete your personal data.',
-      action: { label: BUSINESS.privacyEmail, href: supportMailto('Privacy / data request — JhariaWatch') }
+      actions: [mailLink(BUSINESS.privacyEmail, 'Privacy / data request — JhariaWatch')]
     },
     {
       icon: Phone,
       title: hi ? 'फोन सहायता' : 'Phone support',
-      body: BUSINESS.phone
-        ? (hi ? 'सोम–शनि, 10:00–18:00 IST के बीच कॉल करें।' : 'Call us Monday–Saturday, 10:00–18:00 IST.')
-        : (hi
-          ? 'फोन सहायता अनुरोध पर: ईमेल करें और हम आपको कॉल करेंगे।'
-          : 'Phone support on request: email us and we will call you back.'),
-      action: BUSINESS.phone
-        ? { label: BUSINESS.phone, href: `tel:${BUSINESS.phone.replace(/\s/g, '')}` }
-        : { label: hi ? 'कॉलबैक का अनुरोध करें' : 'Request a callback', href: supportMailto('Callback request — JhariaWatch') }
+      body: hi
+        ? 'सोम–शनि, 10:00–18:00 IST के बीच कॉल करें।'
+        : 'Call us Monday–Saturday, 10:00–18:00 IST.',
+      actions: allPhones().map((number) => ({ label: number, href: telHref(number) }))
     }
   ];
 
@@ -81,12 +84,17 @@ const Contact = () => {
                   <card.icon className="w-5 h-5 text-sky-600" />
                   <h2 className="mt-2 font-semibold text-gray-900 dark:text-white">{card.title}</h2>
                   <p className="mt-1 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{card.body}</p>
-                  <a
-                    href={card.action.href}
-                    className="mt-3 inline-block text-sm font-semibold text-sky-600 dark:text-sky-400 underline break-all"
-                  >
-                    {card.action.label}
-                  </a>
+                  <div className="mt-3 space-y-1">
+                    {card.actions.map((action) => (
+                      <a
+                        key={action.label}
+                        href={action.href}
+                        className="block text-sm font-semibold text-sky-600 dark:text-sky-400 underline break-all"
+                      >
+                        {action.label}
+                      </a>
+                    ))}
+                  </div>
                 </div>
               ))}
             </div>

@@ -18,11 +18,14 @@ export const BUSINESS = {
   website: 'https://jhariawatch.chakravega.com',
   androidApp: 'JhariaWatch for Android (v1.2.0)',
 
-  // Contact
-  supportEmail: 'support@chakravega.com',
-  billingEmail: 'support@chakravega.com',
-  privacyEmail: 'support@chakravega.com',
-  phone: '', // TODO: add your support/registered phone number, e.g. '+91 98765 43210'
+  // Contact — these exact details are shown on /contact, /pricing,
+  // /refund-policy, the footer and the in-app support widget.
+  supportEmail: 'jhariawatch@chakravega.com',
+  secondaryEmail: 'jhariyawatch@gmail.com',
+  billingEmail: 'jhariawatch@chakravega.com',
+  privacyEmail: 'jhariawatch@chakravega.com',
+  phone: '+91 72092 13003', // primary support line
+  phones: ['+91 72092 13003', '+91 89694 45367'],
   supportHours: 'Monday – Saturday, 10:00 – 18:00 IST',
   responseTime: '2 business days',
 
@@ -58,6 +61,17 @@ export const formatINR = (amount) =>
 
 export const supportMailto = (subject) =>
   `mailto:${BUSINESS.supportEmail}${subject ? `?subject=${encodeURIComponent(subject)}` : ''}`;
+
+/** Every support phone number, primary first. */
+export const allPhones = () =>
+  (BUSINESS.phones && BUSINESS.phones.length ? BUSINESS.phones : [BUSINESS.phone]).filter(Boolean);
+
+/** Every support email address, primary first (deduplicated). */
+export const allEmails = () =>
+  [...new Set([BUSINESS.supportEmail, BUSINESS.secondaryEmail].filter(Boolean))];
+
+/** "+91 72092 13003" → "tel:+917209213003" */
+export const telHref = (number) => `tel:${String(number || '').replace(/[^\d+]/g, '')}`;
 
 /** "jhariawatch.chakravega.com" — shown without the protocol in business details. */
 export const websiteHost = () => BUSINESS.website.replace(/^https?:\/\//, '').replace(/\/$/, '');

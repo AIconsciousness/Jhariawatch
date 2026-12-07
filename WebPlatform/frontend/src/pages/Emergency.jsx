@@ -1,7 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '../context/LanguageContext';
-import { Phone, AlertTriangle, Building2, Shield, Heart, Flame, Users } from 'lucide-react';
+import { BUSINESS, allEmails, allPhones, supportMailto, telHref } from '../config/business';
+import { Phone, Mail, LifeBuoy, AlertTriangle, Building2, Shield, Heart, Flame, Users } from 'lucide-react';
 
 const Emergency = () => {
   const { t } = useTranslation();
@@ -98,6 +99,38 @@ const Emergency = () => {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="px-4 mt-4">
+        <div className="bg-white rounded-xl shadow-sm p-4">
+          <h3 className="text-sm font-bold text-gray-800 flex items-center gap-2">
+            <LifeBuoy className="w-4 h-4 text-sky-600" />
+            {language === 'hi' ? 'JhariaWatch सहायता' : 'JhariaWatch support'}
+          </h3>
+          <p className="mt-1 text-[11px] text-gray-500">{BUSINESS.supportHours}</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+            {allPhones().map((number) => (
+              <a
+                key={number}
+                href={telHref(number)}
+                className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-slate-100 transition"
+              >
+                <Phone className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+                {number}
+              </a>
+            ))}
+            {allEmails().map((email, index) => (
+              <a
+                key={email}
+                href={index === 0 ? supportMailto('JhariaWatch emergency support') : `mailto:${email}`}
+                className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-slate-100 transition break-all"
+              >
+                <Mail className="w-3.5 h-3.5 text-sky-600 flex-shrink-0" />
+                {email}
+              </a>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="px-4 mt-6">

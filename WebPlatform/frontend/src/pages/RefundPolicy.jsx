@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
-import { BUSINESS, businessAddress, supportMailto } from '../config/business';
+import { BUSINESS, businessAddress, allEmails, allPhones, supportMailto, telHref } from '../config/business';
 import PublicHeader from '../components/PublicHeader';
 import SiteFooter from '../components/SiteFooter';
 import { Mail, RefreshCw, ShieldCheck } from 'lucide-react';
@@ -220,11 +220,29 @@ const RefundPolicy = () => {
                 <li><strong>{hi ? 'उत्पाद:' : 'Product:'}</strong> {BUSINESS.brand} ({BUSINESS.productType})</li>
                 <li>
                   <strong>{hi ? 'ईमेल:' : 'Email:'}</strong>{' '}
-                  <a href={supportMailto('Refund / cancellation query')} className="text-sky-600 dark:text-sky-400 underline break-all">
-                    {BUSINESS.supportEmail}
-                  </a>
+                  {allEmails().map((email, index) => (
+                    <span key={email}>
+                      {index > 0 && ' · '}
+                      <a
+                        href={index === 0 ? supportMailto('Refund / cancellation query') : `mailto:${email}`}
+                        className="text-sky-600 dark:text-sky-400 underline break-all"
+                      >
+                        {email}
+                      </a>
+                    </span>
+                  ))}
                 </li>
-                {BUSINESS.phone && <li><strong>{hi ? 'फोन:' : 'Phone:'}</strong> {BUSINESS.phone}</li>}
+                <li>
+                  <strong>{hi ? 'फोन:' : 'Phone:'}</strong>{' '}
+                  {allPhones().map((number, index) => (
+                    <span key={number}>
+                      {index > 0 && ' · '}
+                      <a href={telHref(number)} className="text-sky-600 dark:text-sky-400 underline">
+                        {number}
+                      </a>
+                    </span>
+                  ))}
+                </li>
                 <li><strong>{hi ? 'पता:' : 'Address:'}</strong> {businessAddress()}</li>
                 <li><strong>{hi ? 'सहायता समय:' : 'Support hours:'}</strong> {BUSINESS.supportHours}</li>
                 <li><strong>{hi ? 'उत्तर समय:' : 'Response time:'}</strong> {BUSINESS.responseTime}</li>

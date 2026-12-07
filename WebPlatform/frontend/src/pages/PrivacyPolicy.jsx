@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { BUSINESS, allEmails, allPhones, supportMailto, telHref } from '../config/business';
 import { ArrowLeft, Shield } from 'lucide-react';
 
 const PrivacyPolicy = () => {
@@ -115,8 +116,34 @@ const PrivacyPolicy = () => {
                 : 'If you have any questions about this Privacy Policy, please contact us:'}
             </p>
             <ul className="list-none text-gray-700 space-y-1">
-              <li><strong>Email:</strong> privacy@jhariawatch.org</li>
-              <li><strong>{language === 'hi' ? 'फोन' : 'Phone'}:</strong> 1800-xxx-xxxx</li>
+              <li>
+                <strong>Email:</strong>{' '}
+                {allEmails().map((email, index) => (
+                  <span key={email}>
+                    {index > 0 && ' · '}
+                    <a
+                      href={index === 0 ? supportMailto('Privacy / data request — JhariaWatch') : `mailto:${email}`}
+                      className="text-sky-600 underline break-all"
+                    >
+                      {email}
+                    </a>
+                  </span>
+                ))}
+              </li>
+              <li>
+                <strong>{language === 'hi' ? 'फोन' : 'Phone'}:</strong>{' '}
+                {allPhones().map((number, index) => (
+                  <span key={number}>
+                    {index > 0 && ' · '}
+                    <a href={telHref(number)} className="text-sky-600 underline">
+                      {number}
+                    </a>
+                  </span>
+                ))}
+              </li>
+              <li>
+                <strong>{language === 'hi' ? 'कंपनी' : 'Company'}:</strong> {BUSINESS.legalName}
+              </li>
             </ul>
           </div>
         </div>
