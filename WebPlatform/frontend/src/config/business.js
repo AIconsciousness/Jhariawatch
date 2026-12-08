@@ -16,7 +16,7 @@ export const BUSINESS = {
   productSummary:
     'JhariaWatch is a subscription software platform for coal-field land subsidence monitoring (web dashboard + Android app). Subscriptions are digital services — no physical goods are sold or shipped.',
   website: 'https://jhariawatch.chakravega.com',
-  androidApp: 'JhariaWatch for Android (v1.2.0)',
+  androidApp: 'JhariaWatch for Android (v1.3.0)',
 
   // Contact — these exact details are shown on /contact, /pricing,
   // /refund-policy, the footer and the in-app support widget.

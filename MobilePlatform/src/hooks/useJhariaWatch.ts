@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/src/services/api';
 import type {
   ApiResponse,
+  InvoiceList,
   NewsResponse,
   PlanCatalog,
   SubscriptionStatus,
@@ -156,6 +157,19 @@ export function useSubscriptionStatus(enabled = true) {
       const response = await api.get<
         ApiResponse<{ subscription: SubscriptionStatus; configured: boolean }>
       >('/subscription/status');
+      return response.data.data;
+    },
+  });
+}
+
+/** Paid invoices / receipts of the signed-in user (newest first). */
+export function useInvoices(enabled = true) {
+  return useQuery({
+    queryKey: ['subscription', 'invoices'],
+    enabled,
+    staleTime: 2 * 60 * 1000,
+    queryFn: async () => {
+      const response = await api.get<ApiResponse<InvoiceList>>('/subscription/invoices');
       return response.data.data;
     },
   });

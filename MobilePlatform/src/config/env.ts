@@ -20,6 +20,9 @@ const googleClientIds = {
 export const env = {
   apiUrl: configuredApiUrl || 'https://jhariyawatch-backend.onrender.com/api',
   appName: 'JhariaWatch',
+  /** Public website — used for printable receipts and policy pages. */
+  webUrl:
+    (process.env.EXPO_PUBLIC_WEB_URL ?? extra.webUrl ?? 'https://jhariawatch.chakravega.com').replace(/\/+$/, ''),
   googleClientIds,
   googleConfigured: Boolean(googleClientIds.web || googleClientIds.android),
 };

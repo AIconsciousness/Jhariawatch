@@ -8,12 +8,13 @@ import { Icon } from '@/src/components/ui/Icon';
 import { PressableScale, Reveal } from '@/src/components/ui/Motion';
 import { Button, Card, Divider, Pill } from '@/src/components/ui/primitives';
 import { LoadingBlock } from '@/src/components/ui/states';
-import { usePlanCatalog, useSubscriptionStatus } from '@/src/hooks/useJhariaWatch';
+import { env } from '@/src/config/env';
+import { useInvoices, usePlanCatalog, useSubscriptionStatus } from '@/src/hooks/useJhariaWatch';
 import { useLanguage, useT } from '@/src/i18n';
 import { api, getApiErrorMessage } from '@/src/services/api';
 import { useAuthStore } from '@/src/stores/authStore';
 import { layout, palette, radii, spacing, typography } from '@/src/theme/tokens';
-import type { ApiResponse, CheckoutSession, PlanCatalogEntry, PlanId } from '@/src/types/api';
+import type { ApiResponse, CheckoutSession, Invoice, PlanCatalogEntry, PlanId } from '@/src/types/api';
 import { localizedText } from '@/src/utils/localized';
 
 type Period = 'monthly' | 'yearly';
@@ -24,6 +25,7 @@ export default function ProScreen() {
   const user = useAuthStore((state) => state.user);
   const catalogQuery = usePlanCatalog();
   const statusQuery = useSubscriptionStatus(Boolean(user));
+  const invoicesQuery = useInvoices(Boolean(user));
   const [period, setPeriod] = useState<Period>('monthly');
   const [busyPlan, setBusyPlan] = useState<PlanId | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -33,6 +35,7 @@ export default function ProScreen() {
   const subscription = statusQuery.data?.subscription;
   const configured = statusQuery.data?.configured ?? catalogQuery.data?.configured ?? false;
   const plans = catalogQuery.data?.plans ?? [];
+  const invoices = invoicesQuery.data?.invoices ?? [];
 
   const startCheckout = async (plan: PlanCatalogEntry) => {
     setError(null);
@@ -59,14 +62,29 @@ export default function ProScreen() {
   const confirmPayment = async (paymentLinkId?: string) => {
     setError(null);
     try {
-      const response = await api.post<ApiResponse<unknown>>('/subscription/verify', {
+      const response = await api.post<ApiResponse<{ invoice?: Invoice }>>('/subscription/verify', {
         paymentLinkId,
       });
       if (!response.data.success) throw new Error('not paid');
-      setMessage(t('pro.success'));
-      await statusQuery.refetch();
+      const invoiceNo = response.data.data?.invoice?.invoiceNo;
+      setMessage(invoiceNo ? `${t('pro.success')} · ${invoiceNo}` : t('pro.success'));
+      await Promise.all([statusQuery.refetch(), invoicesQuery.refetch()]);
     } catch (verifyError) {
       setError(getApiErrorMessage(verifyError, t('pro.pending')));
+    }
+  };
+
+  /** Opens the printable invoice on the website (signed link — no login needed). */
+  const openReceipt = async (invoice: Invoice) => {
+    const url =
+      invoice.receiptUrl ||
+      (invoice.invoiceNo ? `${env.webUrl}/receipt/${encodeURIComponent(invoice.invoiceNo)}` : '');
+    if (!url) return;
+    setError(null);
+    try {
+      await WebBrowser.openBrowserAsync(url, { toolbarColor: palette.forest });
+    } catch {
+      setError(t('pro.receiptFailed'));
     }
   };
 
@@ -278,6 +296,45 @@ export default function ProScreen() {
           )}
         </Card>
 
+        <Card style={styles.receiptCard}>
+          <View style={styles.emailRow}>
+            <View style={styles.emailIcon}>
+              <Icon name="receipt" size={18} color={palette.teal} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.emailTitle}>{t('pro.receipts')}</Text>
+              <Text style={styles.emailHint}>{t('pro.receiptsHint')}</Text>
+            </View>
+          </View>
+          {invoices.length === 0 ? (
+            <Text style={styles.cancelLinkMuted}>{t('pro.noReceipts')}</Text>
+          ) : (
+            invoices.slice(0, 4).map((invoice) => (
+              <PressableScale
+                key={invoice.invoiceNo || invoice.paymentId || String(invoice.paidAt)}
+                onPress={() => void openReceipt(invoice)}
+                style={styles.receiptRow}
+                accessibilityLabel={`${t('pro.viewReceipt')} ${invoice.invoiceNo ?? ''}`}>
+                <View style={styles.flex}>
+                  <Text style={styles.receiptNo}>{invoice.invoiceNo ?? '—'}</Text>
+                  <Text style={styles.receiptMeta}>
+                    {localizedText(invoice.planName, language)} ·{' '}
+                    {invoice.paidAt
+                      ? new Date(invoice.paidAt).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : '—'}
+                  </Text>
+                </View>
+                <Text style={styles.receiptAmount}>{`\u20B9${invoice.amount}`}</Text>
+                <Icon name="chevronRight" size={16} color={palette.textFaint} />
+              </PressableScale>
+            ))
+          )}
+        </Card>
+
         <Text style={styles.faqTitle}>{t('pro.faqTitle')}</Text>
         <Card>
           <FaqRow text={t('pro.faqCancel')} />
@@ -445,6 +502,19 @@ const styles = StyleSheet.create({
   emailButton: {},
   cancelLink: { ...typography.caption, fontSize: 12, color: palette.danger, textAlign: 'center' },
   cancelLinkMuted: { ...typography.caption, fontSize: 11.5, color: palette.textFaint, textAlign: 'center' },
+
+  receiptCard: { gap: spacing.md },
+  receiptRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: palette.line,
+  },
+  receiptNo: { ...typography.caption, fontWeight: '700', color: palette.ink },
+  receiptMeta: { ...typography.caption, fontSize: 11, color: palette.textMuted },
+  receiptAmount: { ...typography.caption, fontWeight: '800', color: palette.ink },
 
   faqTitle: { ...typography.heading, color: palette.ink, marginTop: spacing.lg },
   faqRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start', paddingVertical: 4 },

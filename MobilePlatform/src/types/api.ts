@@ -125,6 +125,37 @@ export type SubscriptionStatus = SubscriptionPlanState & {
   isPro: boolean;
   planName: LocalizedText;
   planFeatures: LocalizedText[];
+  invoiceNo?: string | null;
+  lastPaymentAt?: string | null;
+  paymentsCount?: number;
+};
+
+export type Invoice = {
+  invoiceNo: string | null;
+  paymentId: string | null;
+  paymentLinkId?: string | null;
+  provider?: string;
+  providerMode?: 'live' | 'test';
+  plan: PlanId;
+  planName: LocalizedText;
+  period: 'monthly' | 'yearly';
+  periodStart: string | null;
+  periodEnd: string | null;
+  amount: number;
+  amountFormatted?: string;
+  currency: string;
+  status: 'paid' | 'refunded' | 'failed';
+  method?: string;
+  paidAt: string | null;
+  receiptUrl: string;
+  taxes?: { included: boolean; note: string; gstin: string | null };
+};
+
+export type InvoiceList = {
+  invoices: Invoice[];
+  count: number;
+  currency: string;
+  taxNote: string;
 };
 
 export type CheckoutSession = {

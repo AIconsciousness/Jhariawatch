@@ -19,6 +19,7 @@ import TermsOfService from './pages/TermsOfService';
 import CookiePolicy from './pages/CookiePolicy';
 import SatelliteData from './pages/SatelliteData';
 import Pricing from './pages/Pricing';
+import Receipt from './pages/Receipt';
 import RefundPolicy from './pages/RefundPolicy';
 import Contact from './pages/Contact';
 import News from './pages/News';
@@ -84,6 +85,7 @@ function App() {
         <Route path="/cookie-policy" element={<CookiePolicy />} />
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/pro" element={<Pricing />} />
+        <Route path="/receipt/:invoiceNo" element={<Receipt />} />
         <Route path="/refund-policy" element={<RefundPolicy />} />
         <Route path="/refunds" element={<Navigate to="/refund-policy" replace />} />
         <Route path="/contact" element={<Contact />} />

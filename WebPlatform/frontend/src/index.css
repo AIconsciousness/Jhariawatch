@@ -244,3 +244,27 @@ input:-webkit-autofill:focus {
     animation: none !important;
   }
 }
+
+/* Printable invoice / receipt (/receipt/:invoiceNo) */
+@media print {
+  .jw-no-print {
+    display: none !important;
+  }
+
+  .jw-print-page {
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .jw-print-card {
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    border-radius: 0 !important;
+    max-width: 100% !important;
+  }
+
+  @page {
+    margin: 14mm;
+  }
+}

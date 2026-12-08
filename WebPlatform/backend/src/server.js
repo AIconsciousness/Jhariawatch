@@ -69,7 +69,12 @@ app.use(cors({
 }));
 
 app.use(morgan('dev'));
-app.use(express.json({ limit: '10mb' }));
+// Keep the raw body: Razorpay webhook signatures are HMACs of the exact bytes we
+// received, not of a re-serialised object.
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => { req.rawBody = buf; }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Ensure JSON responses have proper headers

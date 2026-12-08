@@ -155,6 +155,13 @@ export const subscriptionAPI = {
       ...(razorpayPaymentId ? { razorpayPaymentId } : {})
     }),
   cancel: () => api.post('/subscription/cancel'),
+  // Payment history — every paid invoice/receipt of the signed-in user
+  getInvoices: () => api.get('/subscription/invoices'),
+  // One receipt, by invoice number (JW/2026-27/0001) or Razorpay payment id
+  getInvoice: (invoiceNo) => api.get(`/subscription/invoices/${encodeURIComponent(invoiceNo)}`),
+  // Login-free receipt for a signed link (emails, Android app browser): ?t=<token>
+  getPublicInvoice: (invoiceNo, token) =>
+    api.get(`/subscription/receipts/public/${encodeURIComponent(invoiceNo)}`, { params: { t: token } }),
   // Emails the professional subsidence digest (Pro/Builder only)
   sendDigest: () => api.post('/subscription/digest')
 };

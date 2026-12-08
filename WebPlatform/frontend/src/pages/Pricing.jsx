@@ -211,6 +211,7 @@ const Pricing = () => {
   const [cancelling, setCancelling] = useState(false);
   const [digestBusy, setDigestBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [invoices, setInvoices] = useState([]);
   const verifyAttempted = useRef('');
 
   const isActive = Boolean(status?.isPro);
@@ -258,21 +259,45 @@ const Pricing = () => {
     loadStatus();
   }, [loadStatus]);
 
+  // Paid invoices (receipts) — same ledger the backend emails and the app shows
+  const loadInvoices = useCallback(async () => {
+    if (!user) {
+      setInvoices([]);
+      return;
+    }
+    try {
+      const response = await subscriptionAPI.getInvoices();
+      const list = response.data?.data?.invoices;
+      setInvoices(Array.isArray(list) ? list : []);
+    } catch (error) {
+      console.warn('Invoice history unavailable:', error?.message);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    loadInvoices();
+  }, [loadInvoices]);
+
   const confirmPayment = useCallback(async (linkId, paymentId) => {
     const response = await subscriptionAPI.verify({
       paymentLinkId: linkId,
       ...(paymentId ? { razorpayPaymentId: paymentId } : {})
     });
     const subscription = response.data?.data?.subscription || null;
+    const invoice = response.data?.data?.invoice || null;
     if (subscription) setStatus(subscription);
+    if (invoice) {
+      setInvoices((previous) => [invoice, ...previous.filter((entry) => entry.invoiceNo !== invoice.invoiceNo)]);
+    }
     localStorage.removeItem(PENDING_LINK_KEY);
     setPendingLink('');
     setNotice({
       type: 'success',
       title: hi ? 'भुगतान सफल — प्लान सक्रिय है' : 'Payment successful — your plan is active',
+      invoiceNo: invoice?.invoiceNo || null,
       message: hi
-        ? `${subscription?.planName?.hi || subscription?.planName?.en || 'Pro'} प्लान सक्रिय है${subscription?.expiresAt ? ` (${formatDate(subscription.expiresAt, true)} तक)` : ''}. रसीद आपके ईमेल पर भेज दी गई है।`
-        : `Your ${subscription?.planName?.en || 'Pro'} plan is active${subscription?.expiresAt ? ` until ${formatDate(subscription.expiresAt)}` : ''}. A receipt has been emailed to you.`
+        ? `${subscription?.planName?.hi || subscription?.planName?.en || 'Pro'} प्लान सक्रिय है${subscription?.expiresAt ? ` (${formatDate(subscription.expiresAt, true)} तक)` : ''}. इनवॉइस${invoice?.invoiceNo ? ` ${invoice.invoiceNo}` : ''} आपके ईमेल पर भेज दिया गया है।`
+        : `Your ${subscription?.planName?.en || 'Pro'} plan is active${subscription?.expiresAt ? ` until ${formatDate(subscription.expiresAt)}` : ''}. Invoice${invoice?.invoiceNo ? ` ${invoice.invoiceNo}` : ''} has been emailed to you.`
     });
     return subscription;
   }, [hi]);
@@ -513,6 +538,15 @@ const Pricing = () => {
               <div className="flex-1">
                 <p className="font-semibold">{notice.title}</p>
                 <p className="text-sm mt-1 leading-relaxed">{notice.message}</p>
+                {notice.invoiceNo && (
+                  <Link
+                    to={`/receipt/${encodeURIComponent(notice.invoiceNo)}`}
+                    className="inline-flex items-center gap-1.5 mt-2 text-sm font-bold underline underline-offset-2 hover:opacity-80"
+                  >
+                    <Receipt className="w-4 h-4" />
+                    {hi ? `रसीद देखें / प्रिंट करें (${notice.invoiceNo})` : `View / print receipt (${notice.invoiceNo})`}
+                  </Link>
+                )}
               </div>
               <button onClick={() => setNotice(null)} className="opacity-60 hover:opacity-100" aria-label="Dismiss">
                 <X className="w-4 h-4" />
@@ -556,6 +590,17 @@ const Pricing = () => {
                   {status.amountPaid > 0 && (
                     <p className="text-xs text-gray-500 mt-1">
                       {hi ? 'अंतिम भुगतान' : 'Last payment'}: {formatINR(status.amountPaid)}
+                      {status.invoiceNo && (
+                        <>
+                          {' · '}
+                          <Link
+                            to={`/receipt/${encodeURIComponent(status.invoiceNo)}`}
+                            className="font-semibold text-sky-700 dark:text-sky-400 underline underline-offset-2"
+                          >
+                            {hi ? 'रसीद' : 'receipt'} {status.invoiceNo}
+                          </Link>
+                        </>
+                      )}
                     </p>
                   )}
                 </div>
@@ -589,6 +634,57 @@ const Pricing = () => {
                     </button>
                   )}
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Invoices & receipts */}
+        {user && invoices.length > 0 && (
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Receipt className="w-5 h-5 text-sky-600" />
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                    {hi ? 'इनवॉइस और रसीदें' : 'Invoices & receipts'}
+                  </h2>
+                </div>
+                <span className="text-xs font-semibold text-gray-500">
+                  {hi ? `${invoices.length} भुगतान` : `${invoices.length} payment${invoices.length > 1 ? 's' : ''}`}
+                </span>
+              </div>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                {hi
+                  ? 'हर भुगतान की रसीद ईमेल पर भी भेजी जाती है। यहाँ से कभी भी खोलें या PDF में सहेजें।'
+                  : 'Every payment receipt is also emailed to you. Open any of them here, or save it as a PDF.'}
+              </p>
+              <div className="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                {invoices.slice(0, 6).map((invoice) => (
+                  <div
+                    key={invoice.invoiceNo || invoice.paymentId}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+                        {pick(invoice.planName)} · {invoice.period === 'yearly' ? (hi ? 'वार्षिक' : 'Yearly') : (hi ? 'मासिक' : 'Monthly')}
+                      </p>
+                      <p className="text-xs text-gray-500 font-mono">
+                        {invoice.invoiceNo} · {formatDate(invoice.paidAt, hi)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-bold text-gray-900 dark:text-white">{formatINR(invoice.amount)}</span>
+                      <Link
+                        to={`/receipt/${encodeURIComponent(invoice.invoiceNo || invoice.paymentId)}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        {hi ? 'देखें' : 'View'}
+                      </Link>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

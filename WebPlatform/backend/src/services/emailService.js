@@ -261,12 +261,51 @@ const emailTemplates = {
     return { subject, html };
   },
 
-  // Pro / Builder subscription receipt
-  subscriptionReceipt: (user, { planName, amount, period, expiresAt }) => {
+  // Pro / Builder invoice + payment receipt
+  // `invoice` is the payload built by subscriptionRoutes.js → receiptPayload()
+  subscriptionReceipt: (user, invoice = {}) => {
     const lang = user.preferredLanguage || 'en';
-    const subject = lang === 'hi'
-      ? `✅ झरिया वॉच ${planName} सक्रिय हो गया`
-      : `✅ JhariaWatch ${planName} is now active`;
+    const hi = lang === 'hi';
+
+    const planName =
+      (invoice.planName && (invoice.planName[lang] || invoice.planName.en)) || invoice.planName || 'Pro';
+    const amount = Number(invoice.amount || 0);
+    const amountLabel = `\u20B9${amount.toLocaleString('en-IN')}`;
+    const periodLabel =
+      invoice.period === 'yearly'
+        ? hi ? 'वार्षिक (1 वर्ष)' : 'Yearly (1 year)'
+        : hi ? 'मासिक (1 महीना)' : 'Monthly (1 month)';
+    const dateLabel = (value) => {
+      if (!value) return '—';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '—';
+      return date.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Kolkata'
+      });
+    };
+
+    const seller = invoice.seller || {};
+    const validTill = dateLabel(invoice.periodEnd);
+    const paidOn = dateLabel(invoice.paidAt || new Date());
+    const invoiceNo = invoice.invoiceNo || '—';
+    const paymentId = invoice.paymentId || '—';
+    const gstin = (invoice.taxes && invoice.taxes.gstin) || seller.gstin || '';
+    const taxNote = (invoice.taxes && invoice.taxes.note) || 'Amount is inclusive of all applicable taxes.';
+    const supportEmail = invoice.supportEmail || seller.supportEmail || 'jhariawatch@chakravega.com';
+    const receiptUrl = invoice.receiptUrl || FRONTEND_URL;
+
+    const subject = hi
+      ? `🧾 झरिया वॉच ${planName} — भुगतान रसीद ${invoiceNo}`
+      : `🧾 JhariaWatch ${planName} — Payment receipt ${invoiceNo}`;
+
+    const row = (label, value, bold = false) => `
+      <tr>
+        <td style="padding:5px 0;color:#6b7280;font-size:12px;">${label}</td>
+        <td style="padding:5px 0;color:#111827;text-align:right;font-size:12px;font-weight:${bold ? '700' : '600'};word-break:break-all;">${value}</td>
+      </tr>`;
 
     return {
       subject,
@@ -275,35 +314,51 @@ const emailTemplates = {
         <div style="background:linear-gradient(135deg,#0f2a1e,#1b4332,#4e8c52);padding:24px;text-align:center;">
           <img src="${LOGO_URL}" alt="JhariaWatch" width="56" height="56" style="border-radius:50%;background:white;padding:4px;">
           <h1 style="color:#fff;margin:8px 0 0;font-size:22px;font-weight:800;">JhariaWatch</h1>
+          <p style="color:#c9e3c8;margin:4px 0 0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">
+            ${hi ? 'भुगतान रसीद / इनवॉइस' : 'Payment receipt / invoice'}
+          </p>
         </div>
         <div style="padding:24px;">
-          <h2 style="color:#111827;margin:0 0 8px;font-size:18px;">
-            ${lang === 'hi' ? 'धन्यवाद' : 'Thank you'}, ${user.name}!
+          <h2 style="color:#111827;margin:0 0 6px;font-size:18px;">
+            ${hi ? 'धन्यवाद' : 'Thank you'}, ${user.name}!
           </h2>
-          <p style="color:#6b7280;font-size:14px;margin:0 0 18px;">
-            ${lang === 'hi'
-              ? `आपका <strong>${planName}</strong> प्लान सक्रिय है। अब आप विस्तृत सबसिडेंस रिपोर्ट, ज़ोन इतिहास और प्राथमिकता सहायता का उपयोग कर सकते हैं।`
-              : `Your <strong>${planName}</strong> plan is active. You can now use detailed subsidence reports, zone history and priority support.`}
+          <p style="color:#6b7280;font-size:14px;margin:0 0 16px;">
+            ${hi
+              ? `आपका भुगतान प्राप्त हो गया और <strong>${planName}</strong> प्लान सक्रिय है। नीचे आपकी रसीद है — इसे सुरक्षित रखें।`
+              : `We have received your payment and your <strong>${planName}</strong> plan is active. Your receipt is below — keep this email for your records.`}
           </p>
-          <div style="background:#f6f1e3;border:1px solid #d8e0cf;border-radius:12px;padding:16px;margin-bottom:16px;">
-            <table style="width:100%;font-size:13px;border-collapse:collapse;">
-              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'प्लान' : 'Plan'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">${planName}</td></tr>
-              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'अवधि' : 'Billing'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">${period}</td></tr>
-              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'राशि' : 'Amount'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">₹${amount}</td></tr>
-              <tr><td style="padding:4px 0;color:#6b7280;">${lang === 'hi' ? 'वैध तक' : 'Valid till'}</td><td style="padding:4px 0;color:#111827;font-weight:700;text-align:right;">${expiresAt}</td></tr>
+
+          <div style="background:#f6f1e3;border:1px solid #d8e0cf;border-radius:12px;padding:16px;margin-bottom:14px;">
+            <table style="width:100%;border-collapse:collapse;">
+              ${row(hi ? 'इनवॉइस नंबर' : 'Invoice no.', invoiceNo, true)}
+              ${row(hi ? 'भुगतान तिथि' : 'Paid on', paidOn)}
+              ${row(hi ? 'प्लान' : 'Plan', planName)}
+              ${row(hi ? 'अवधि' : 'Billing period', periodLabel)}
+              ${row(hi ? 'राशि' : 'Amount paid', amountLabel, true)}
+              ${row(hi ? 'भुगतान माध्यम' : 'Payment method', String(invoice.method || 'Razorpay').toUpperCase())}
+              ${row(hi ? 'ट्रांजैक्शन आईडी' : 'Transaction ID', paymentId)}
+              ${row(hi ? 'वैध तक' : 'Valid till', validTill, true)}
             </table>
           </div>
-          <a href="${FRONTEND_URL}" style="display:block;background:#1b4332;color:white;padding:14px;text-align:center;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">
-            ${lang === 'hi' ? 'रिपोर्ट खोलें' : 'Open reports'}
+
+          <p style="color:#9ca3af;font-size:11px;margin:0 0 14px;">
+            ${taxNote}${gstin ? ` &bull; GSTIN: <strong>${gstin}</strong>` : ''}
+          </p>
+
+          <a href="${receiptUrl}" style="display:block;background:#1b4332;color:white;padding:14px;text-align:center;text-decoration:none;border-radius:8px;font-weight:700;font-size:13px;">
+            ${hi ? 'रसीद देखें / प्रिंट करें' : 'View / print receipt'}
           </a>
-          <p style="color:#9ca3af;font-size:11px;margin:16px 0 0;">
-            ${lang === 'hi'
-              ? 'रसीद के लिए इस ईमेल को सुरक्षित रखें। कोई सवाल हो तो support@chakravega.com पर लिखें।'
-              : 'Keep this email as your receipt. Questions? Write to support@chakravega.com.'}
+
+          <p style="color:#9ca3af;font-size:11px;margin:16px 0 0;line-height:1.6;">
+            ${hi
+              ? `कोई सवाल हो तो ${supportEmail} पर लिखें। रिफंड और रद्दीकरण नीति वेबसाइट पर उपलब्ध है।`
+              : `Questions? Write to ${supportEmail}. Refunds and cancellations follow the policy on our website.`}
           </p>
         </div>
         <div style="background:#f9fafb;padding:14px;text-align:center;border-top:1px solid #e5e7eb;">
-          <p style="color:#9ca3af;font-size:10px;margin:0;">CHAKRAVEGA TECHNOLOGIES PRIVATE LIMITED</p>
+          <p style="color:#6b7280;font-size:10px;margin:0;font-weight:700;">${seller.legalName || 'CHAKRAVEGA TECHNOLOGIES PRIVATE LIMITED'}</p>
+          <p style="color:#9ca3af;font-size:10px;margin:2px 0 0;">${seller.address || 'Dhanbad, Jharkhand, India'}</p>
+          <p style="color:#9ca3af;font-size:10px;margin:2px 0 0;">${supportEmail}${invoice.supportPhone ? ` &bull; ${invoice.supportPhone}` : ''}</p>
         </div>
       </div>`
     };

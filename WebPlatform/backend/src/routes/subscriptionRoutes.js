@@ -1,6 +1,9 @@
 const express = require('express');
+const crypto = require('crypto');
 const User = require('../models/User');
 const RiskZone = require('../models/RiskZone');
+const Counter = require('../models/Counter');
+const billing = require('../config/billing');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { sendEmail, emailTemplates } = require('../services/emailService');
 
@@ -14,9 +17,17 @@ const router = express.Router();
  * /status (or calls /verify) once the user comes back. This keeps the app free
  * of a native payment SDK while still being a real, PCI-safe Razorpay flow.
  *
+ * Every successful payment is written to `user.subscription.payments[]` with a
+ * sequential invoice number, and a receipt is emailed. POST /webhook does the
+ * same work from Razorpay's side, so a buyer who closes the tab still gets the
+ * plan and the receipt.
+ *
  * Required environment variables (set on Render):
- *   RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET
+ *   RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET   (live keys — server side only)
+ *   RAZORPAY_WEBHOOK_SECRET                (same value as the Razorpay webhook)
+ *   BUSINESS_LEGAL_NAME, BUSINESS_ADDRESS, BUSINESS_GSTIN, SUPPORT_EMAIL
  */
+
 
 const RAZORPAY_API = 'https://api.razorpay.com/v1';
 
@@ -111,8 +122,73 @@ const isActiveSubscriber = (user) => {
   return new Date(sub.expiresAt).getTime() > Date.now();
 };
 
+/** Indian financial year label for a date: 2026-12-09 → "2026-27". */
+const financialYear = (date = new Date()) => {
+  const d = new Date(date);
+  const year = d.getUTCMonth() + 1 >= 4 ? d.getUTCFullYear() : d.getUTCFullYear() - 1;
+  return `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
+};
+
+/** Sequential, financial-year scoped invoice number: JW/2026-27/0007 */
+const nextInvoiceNumber = async (date = new Date()) => {
+  const fy = financialYear(date);
+  const seq = await Counter.next(`invoice:${fy}`);
+  return `JW/${fy}/${String(seq).padStart(4, '0')}`;
+};
+
+const formatINR = (amount) => `\u20B9${Number(amount || 0).toLocaleString('en-IN')}`;
+
+/**
+ * Public (client-safe) view of one stored payment. Used by /invoices, by
+ * /verify and by the receipt email, so a receipt always looks identical
+ * whether it is opened on the web, in the app or in an email client.
+ */
+const receiptPayload = (user, payment) => {
+  const plan = PLANS[payment.plan] || PLANS.pro;
+  const seller = billing.seller();
+  const amount = Number(payment.amount || 0);
+  const invoiceNo = payment.invoiceNo || null;
+
+  return {
+    invoiceNo,
+    paymentId: payment.paymentId || null,
+    paymentLinkId: payment.paymentLinkId || null,
+    provider: 'Razorpay',
+    providerMode: String(process.env.RAZORPAY_KEY_ID || '').startsWith('rzp_live') ? 'live' : 'test',
+    plan: payment.plan || 'pro',
+    planName: plan.name,
+    period: payment.period || 'monthly',
+    periodStart: payment.periodStart || payment.paidAt || null,
+    periodEnd: payment.periodEnd || null,
+    amount,
+    amountFormatted: formatINR(amount),
+    currency: payment.currency || billing.currency,
+    status: payment.status || 'paid',
+    method: payment.method || 'Razorpay',
+    paidAt: payment.paidAt || null,
+    taxes: {
+      included: true,
+      note: billing.taxNote,
+      gstin: seller.gstin || null
+    },
+    customer: {
+      name: user.name || null,
+      email: user.email || null,
+      phone: user.phone || null
+    },
+    seller,
+    receiptUrl: invoiceNo ? billing.receiptLink(invoiceNo) : `${billing.website}/pro`,
+    supportEmail: seller.supportEmail,
+    supportPhone: seller.supportPhone
+  };
+};
+
 const subscriptionPayload = (user) => {
   const sub = (user?.subscription && (user.subscription.toObject?.() || user.subscription)) || {};
+  const payments = Array.isArray(sub.payments) ? sub.payments : [];
+  const paidPayments = payments.filter((entry) => entry.status === 'paid');
+  const lastPayment = paidPayments.length ? paidPayments[paidPayments.length - 1] : null;
+
   return {
     plan: sub.plan || 'free',
     status: sub.status || 'active',
@@ -121,49 +197,110 @@ const subscriptionPayload = (user) => {
     expiresAt: sub.expiresAt || null,
     reportFrequency: sub.reportFrequency || 'off',
     amountPaid: sub.amountPaid || 0,
+    invoiceNo: sub.invoiceNo || lastPayment?.invoiceNo || null,
+    lastPaymentAt: lastPayment?.paidAt || null,
+    paymentsCount: paidPayments.length,
     isPro: isActiveSubscriber(user),
     planName: PLANS[sub.plan || 'free']?.name || PLANS.free.name,
     planFeatures: PLANS[sub.plan || 'free']?.features || PLANS.free.features
   };
 };
 
-const activateSubscription = async (user, { plan, period, paymentId, paymentLinkId, amountPaid }) => {
+/**
+ * Records a successful payment and activates/extends the plan.
+ * Idempotent: the same Razorpay payment id is never applied twice (both
+ * /verify and the webhook call this for the same payment).
+ */
+const activateSubscription = async (user, purchase) => {
+  const { plan, period, paymentId, paymentLinkId, amountPaise, method, paidAt, invoiceNo } = purchase;
+  const current = user.subscription ? user.subscription.toObject?.() || user.subscription : {};
+  const payments = Array.isArray(current.payments) ? [...current.payments] : [];
+
+  const duplicate = paymentId
+    ? payments.find((entry) => entry.paymentId && entry.paymentId === paymentId && entry.status === 'paid')
+    : null;
+  if (duplicate) {
+    return { activated: false, duplicate: true, payment: duplicate };
+  }
+
   const days = period === 'yearly' ? 365 : 30;
-  const startedAt = new Date();
-  const expiresAt = new Date(startedAt.getTime() + days * DAY_MS);
+  const paidAtDate = paidAt ? new Date(paidAt) : new Date();
+  const amount = Math.round(Number(amountPaise || 0) / PAISE);
+  // Allocated only when this payment is actually new, so a duplicate
+  // /verify + webhook pair never burns an invoice number.
+  const resolvedInvoiceNo = invoiceNo || (await nextInvoiceNumber(paidAtDate));
+
+  const previousExpiry = current.expiresAt ? new Date(current.expiresAt) : null;
+  const renewing =
+    current.plan === plan &&
+    current.status === 'active' &&
+    previousExpiry &&
+    previousExpiry.getTime() > paidAtDate.getTime();
+  const expiresAt = new Date((renewing ? previousExpiry.getTime() : paidAtDate.getTime()) + days * DAY_MS);
+
+  const payment = {
+    paymentId: paymentId || null,
+    paymentLinkId: paymentLinkId || current.paymentLinkId || null,
+    invoiceNo: resolvedInvoiceNo,
+    plan,
+    period,
+    amount,
+    currency: billing.currency,
+    status: 'paid',
+    method: method || 'Razorpay',
+    paidAt: paidAtDate,
+    periodStart: paidAtDate,
+    periodEnd: expiresAt
+  };
+  payments.push(payment);
 
   user.subscription = {
-    ...(user.subscription ? user.subscription.toObject?.() || user.subscription : {}),
+    ...current,
     plan,
     status: 'active',
     period,
     provider: 'razorpay',
-    paymentId: paymentId || null,
-    paymentLinkId: paymentLinkId || user.subscription?.paymentLinkId || null,
-    amountPaid: Math.round(Number(amountPaid || 0) / PAISE),
-    startedAt,
+    paymentId: payment.paymentId,
+    paymentLinkId: payment.paymentLinkId,
+    invoiceNo: payment.invoiceNo,
+    amountPaid: amount,
+    startedAt: paidAtDate,
     expiresAt,
-    reportFrequency: plan === 'builder' ? 'weekly' : 'monthly'
+    reportFrequency: plan === 'builder' ? 'weekly' : 'monthly',
+    payments
   };
   await user.save();
-  return user;
+
+  return { activated: true, duplicate: false, payment };
 };
 
-const sendReceipt = async (user) => {
+/** Emails the invoice/receipt. Never throws — a mail outage must not fail a payment. */
+const sendReceipt = async (user, receipt) => {
   try {
-    const sub = (user.subscription && (user.subscription.toObject?.() || user.subscription)) || {};
-    const plan = PLANS[sub.plan] || PLANS.pro;
-    const template = emailTemplates.subscriptionReceipt(user, {
-      planName: plan.name.en,
-      amount: sub.amountPaid || plan.price[sub.period || 'monthly'],
-      period: sub.period === 'yearly' ? 'Yearly' : 'Monthly',
-      expiresAt: sub.expiresAt
-        ? new Date(sub.expiresAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-        : '—'
-    });
-    await sendEmail(user.email, template);
+    const result = await sendEmail(user.email, emailTemplates.subscriptionReceipt(user, receipt));
+    if (!result?.success) {
+      console.warn('Subscription receipt email not delivered:', user.email);
+    }
+    return result;
   } catch (error) {
     console.error('Subscription receipt email failed:', error.message);
+    return { success: false };
+  }
+};
+
+/** Best-effort lookup of a Razorpay payment for its method + capture timestamp. */
+const paymentMeta = async (paymentId) => {
+  if (!paymentId) return {};
+  try {
+    const payment = await razorpayRequest(`/payments/${paymentId}`);
+    return {
+      method: payment?.method || null,
+      paidAt: payment?.created_at ? new Date(payment.created_at * 1000) : null,
+      amountPaise: payment?.amount || null
+    };
+  } catch (error) {
+    console.warn('Could not read Razorpay payment', paymentId, error.message);
+    return {};
   }
 };
 
@@ -232,13 +369,21 @@ router.post('/checkout', authMiddleware, async (req, res) => {
     }
 
     const amountPaise = plan.price[period] * PAISE;
+    // Razorpay echoes reference_id back on the payment, so a receipt can always
+    // be traced to the exact checkout attempt.
+    const referenceId = `JW-${Date.now().toString(36).toUpperCase()}-${crypto
+      .randomBytes(3)
+      .toString('hex')
+      .toUpperCase()}`;
+
     const link = await razorpayRequest('/payment_links', {
       method: 'POST',
       body: JSON.stringify({
         amount: amountPaise,
-        currency: 'INR',
+        currency: billing.currency,
         accept_partial: false,
-        description: `JhariaWatch ${plan.name.en} (${period})`,
+        reference_id: referenceId,
+        description: `JhariaWatch ${plan.name.en} plan — ${period === 'yearly' ? '1 year' : '1 month'} (${billing.seller().legalName})`,
         customer: {
           name: user.name,
           email: user.email,
@@ -246,8 +391,14 @@ router.post('/checkout', authMiddleware, async (req, res) => {
         },
         notify: { email: true, sms: false },
         reminder_enable: true,
-        notes: { userId: String(user._id), plan: planId, period },
-        callback_url: `${process.env.APP_DEEPLINK_BASE || 'https://jhariawatch.chakravega.com'}/pro?status=success`,
+        notes: {
+          userId: String(user._id),
+          plan: planId,
+          period,
+          email: user.email,
+          referenceId
+        },
+        callback_url: `${billing.website}/pro?status=success`,
         callback_method: 'get',
         expire_by: Math.floor(Date.now() / 1000) + 60 * 60
       })
@@ -269,11 +420,13 @@ router.post('/checkout', authMiddleware, async (req, res) => {
       data: {
         paymentLinkId: link.id,
         shortUrl: link.short_url,
+        referenceId: link.reference_id || referenceId,
         amount: plan.price[period],
-        currency: 'INR',
+        currency: billing.currency,
         plan: planId,
         period,
-        keyId: process.env.RAZORPAY_KEY_ID
+        keyId: process.env.RAZORPAY_KEY_ID,
+        invoiceNote: billing.taxNote
       }
     });
   } catch (error) {
@@ -311,7 +464,7 @@ router.post('/verify', authMiddleware, async (req, res) => {
     const pending = user.subscription ? user.subscription.toObject?.() || user.subscription : {};
     let plan = pending.plan;
     let period = pending.period || 'monthly';
-    let amountPaid = (pending.amountPaid || 0) * PAISE;
+    let amountPaise = (pending.amountPaid || 0) * PAISE;
     let paymentId = razorpayPaymentId || null;
     let paid = false;
 
@@ -327,15 +480,23 @@ router.post('/verify', authMiddleware, async (req, res) => {
 
       paid = link.status === 'paid';
       paymentId = link.payment_id || paymentId;
-      amountPaid = link.amount_paid || link.amount || amountPaid;
+      amountPaise = link.amount_paid || link.amount || amountPaise;
       plan = link.notes?.plan || plan;
       period = link.notes?.period || period;
     } else if (razorpayPaymentId) {
       const payment = await razorpayRequest(`/payments/${razorpayPaymentId}`);
+
+      if (payment.notes?.userId && String(payment.notes.userId) !== String(req.userId)) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'PAYMENT_MISMATCH', message: { en: 'This payment belongs to another account', hi: 'यह भुगतान किसी दूसरे खाते का है' } }
+        });
+      }
+
       paid = payment.status === 'captured' || payment.status === 'authorized';
       plan = payment.notes?.plan || plan;
       period = payment.notes?.period || period;
-      amountPaid = payment.amount || amountPaid;
+      amountPaise = payment.amount || amountPaise;
       paymentId = payment.id;
     } else {
       return res.status(400).json({
@@ -352,10 +513,32 @@ router.post('/verify', authMiddleware, async (req, res) => {
     }
 
     const validPlan = PLANS[plan] && plan !== 'free' ? plan : 'pro';
-    await activateSubscription(user, { plan: validPlan, period, paymentId, paymentLinkId, amountPaid });
-    await sendReceipt(user);
+    const meta = await paymentMeta(paymentId);
+    const result = await activateSubscription(user, {
+      plan: validPlan,
+      period,
+      paymentId: paymentId || null,
+      paymentLinkId: paymentLinkId || pending.paymentLinkId,
+      amountPaise: meta.amountPaise || amountPaise,
+      method: meta.method,
+      paidAt: meta.paidAt
+    });
 
-    res.json({ success: true, data: { subscription: subscriptionPayload(user) } });
+    const invoice = receiptPayload(user, result.payment);
+    if (result.activated) await sendReceipt(user, invoice);
+
+    res.json({
+      success: true,
+      data: {
+        subscription: subscriptionPayload(user),
+        invoice,
+        alreadyActive: !result.activated,
+        message: {
+          en: 'Payment received — your invoice has been emailed.',
+          hi: 'भुगतान प्राप्त हुआ — आपका इनवॉइस ईमेल कर दिया गया है।'
+        }
+      }
+    });
   } catch (error) {
     console.error('Verify payment error:', error.message, error.payload || '');
     res.status(502).json({
@@ -462,5 +645,206 @@ router.post('/digest', authMiddleware, async (req, res) => {
   }
 });
 
+// GET /api/subscription/invoices — every paid receipt of the signed-in user
+router.get('/invoices', authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'USER_NOT_FOUND', message: { en: 'Account not found', hi: 'खाता नहीं मिला' } }
+      });
+    }
+
+    const payments = ((user.subscription && user.subscription.payments) || [])
+      .filter((entry) => entry.status === 'paid')
+      .slice()
+      .reverse();
+
+    res.json({
+      success: true,
+      data: {
+        invoices: payments.map((payment) => receiptPayload(user, payment)),
+        count: payments.length,
+        currency: billing.currency,
+        taxNote: billing.taxNote,
+        seller: billing.seller()
+      }
+    });
+  } catch (error) {
+    console.error('Invoice list error:', error);
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: { en: 'Could not load receipts', hi: 'रसीदें लोड नहीं हो सकीं' } }
+    });
+  }
+});
+
+// GET /api/subscription/invoices/:invoiceNo — one receipt (invoice no or payment id)
+// GET /api/subscription/receipts/public/:invoiceNo?t=<token> — login-free receipt
+// The token is an unguessable HMAC of the invoice number, so the same link works
+// from an email, from the Android app's browser and from the website — even
+// when the user is not signed in on that device.
+router.get('/receipts/public/:invoiceNo', async (req, res) => {
+  try {
+    const invoiceNo = String(req.params.invoiceNo || '').trim();
+
+    if (!billing.isValidReceiptToken(invoiceNo, req.query.t)) {
+      return res.status(401).json({
+        success: false,
+        error: {
+          code: 'INVALID_RECEIPT_LINK',
+          message: { en: 'This receipt link is not valid', hi: 'यह रसीद लिंक मान्य नहीं है' }
+        }
+      });
+    }
+
+    const user = await User.findOne({ 'subscription.payments.invoiceNo': invoiceNo });
+    const payments = (user && user.subscription && user.subscription.payments) || [];
+    const payment = payments.find((entry) => entry.invoiceNo === invoiceNo);
+
+    if (!payment) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INVOICE_NOT_FOUND', message: { en: 'Receipt not found', hi: 'रसीद नहीं मिली' } }
+      });
+    }
+
+    res.json({ success: true, data: { invoice: receiptPayload(user, payment), public: true } });
+  } catch (error) {
+    console.error('Public receipt error:', error);
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: { en: 'Could not load the receipt', hi: 'रसीद लोड नहीं हो सकी' } }
+    });
+  }
+});
+
+// POST /api/subscription/webhook — Razorpay server-to-server confirmation.
+// Signature = HMAC-SHA256(raw request body, RAZORPAY_WEBHOOK_SECRET), sent in
+// the `x-razorpay-signature` header. This is what activates a plan (and emails
+// the receipt) when the buyer closes the browser before the callback runs.
+router.post('/webhook', async (req, res) => {
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  if (!secret) {
+    console.warn('Razorpay webhook ignored: RAZORPAY_WEBHOOK_SECRET is not set');
+    return res.status(503).json({
+      success: false,
+      error: { code: 'WEBHOOK_NOT_CONFIGURED', message: { en: 'Webhook secret is not configured', hi: 'वेबहुक सीक्रेट सेट नहीं है' } }
+    });
+  }
+
+  const signature = String(req.headers['x-razorpay-signature'] || '');
+  const rawBody = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
+  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+  const signatureValid =
+    signature.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(signature, 'utf8'), Buffer.from(expected, 'utf8'));
+
+  if (!signatureValid) {
+    return res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_SIGNATURE', message: { en: 'Invalid webhook signature', hi: 'अमान्य वेबहुक हस्ताक्षर' } }
+    });
+  }
+
+  const event = req.body?.event;
+  const payload = req.body?.payload || {};
+
+  try {
+    if (event !== 'payment_link.paid' && event !== 'payment.captured') {
+      return res.json({ success: true, event, ignored: true });
+    }
+
+    const link = payload.payment_link?.entity || null;
+    const payment = payload.payment?.entity || null;
+    const notes = link?.notes || payment?.notes || {};
+    const userId = notes.userId;
+
+    if (!userId) {
+      return res.json({ success: true, event, ignored: 'missing-user' });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.json({ success: true, event, ignored: 'user-not-found' });
+    }
+
+    const catalogPlan = PLANS[notes.plan] && notes.plan !== 'free' ? notes.plan : null;
+    const pendingPlan =
+      PLANS[user.subscription?.plan] && user.subscription.plan !== 'free' ? user.subscription.plan : 'pro';
+    const plan = catalogPlan || pendingPlan;
+    const period =
+      notes.period === 'yearly' || (!notes.period && user.subscription?.period === 'yearly') ? 'yearly' : 'monthly';
+
+    const result = await activateSubscription(user, {
+      plan,
+      period,
+      paymentId: payment?.id || link?.payment_id || null,
+      paymentLinkId: link?.id || user.subscription?.paymentLinkId || null,
+      amountPaise: payment?.amount || link?.amount_paid || link?.amount || PLANS[plan].price[period] * PAISE,
+      method: payment?.method || null,
+      paidAt: payment?.created_at ? new Date(payment.created_at * 1000) : new Date()
+    });
+
+    if (result.activated) {
+      await sendReceipt(user, receiptPayload(user, result.payment));
+    }
+
+    res.json({
+      success: true,
+      event,
+      activated: result.activated,
+      duplicate: result.duplicate,
+      invoiceNo: result.payment?.invoiceNo || null
+    });
+  } catch (error) {
+    console.error('Razorpay webhook error:', error.message);
+    res.status(500).json({
+      success: false,
+      error: { code: 'WEBHOOK_FAILED', message: { en: 'Webhook processing failed', hi: 'वेबहुक प्रोसेस नहीं हो सका' } }
+    });
+  }
+});
+
+// GET /api/subscription/invoices/:invoiceNo — one receipt (invoice no or payment id)
+router.get('/invoices/:invoiceNo', authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'USER_NOT_FOUND', message: { en: 'Account not found', hi: 'खाता नहीं मिला' } }
+      });
+    }
+
+    const reference = String(req.params.invoiceNo || '').trim();
+    const payments = (user.subscription && user.subscription.payments) || [];
+    const payment = payments.find(
+      (entry) => entry.invoiceNo === reference || (entry.paymentId && entry.paymentId === reference)
+    );
+
+    if (!payment) {
+      return res.status(404).json({
+        success: false,
+        error: { code: 'INVOICE_NOT_FOUND', message: { en: 'Receipt not found', hi: 'रसीद नहीं मिली' } }
+      });
+    }
+
+    res.json({
+      success: true,
+      data: { invoice: receiptPayload(user, payment), subscription: subscriptionPayload(user) }
+    });
+  } catch (error) {
+    console.error('Invoice detail error:', error);
+    res.status(500).json({
+      success: false,
+      error: { code: 'SERVER_ERROR', message: { en: 'Could not load the receipt', hi: 'रसीद लोड नहीं हो सकी' } }
+    });
+  }
+});
+
 module.exports = router;
+
+
 

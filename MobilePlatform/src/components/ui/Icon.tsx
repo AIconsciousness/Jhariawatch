@@ -30,6 +30,7 @@ export type IconName =
   | 'award'
   | 'mail'
   | 'lock'
+  | 'receipt'
   | 'sparkle';
 
 type IconProps = {
@@ -207,6 +208,14 @@ const glyphs: Record<IconName, ReactNode> = {
     <>
       <Path d="M12 3.5 13.7 9l5.5 1.7L13.7 12.4 12 18l-1.7-5.6L4.8 10.7 10.3 9 12 3.5Z" />
       <Path d="M18.5 16.5 19.3 19l2.5.8-2.5.8-.8 2.5" />
+    </>
+  ),
+  receipt: (
+    <>
+      <Path d="M6 3.5h12v17l-2.4-1.6-2.4 1.6-2.4-1.6L8.4 20.5 6 18.9V3.5Z" />
+      <Path d="M9.2 8.2h5.6" />
+      <Path d="M9.2 12h5.6" />
+      <Path d="M9.2 15.6h3.2" />
     </>
   ),
 };

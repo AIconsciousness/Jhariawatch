@@ -119,16 +119,42 @@ const userSchema = new mongoose.Schema({
     provider: { type: String, default: 'razorpay' },
     paymentLinkId: { type: String, default: null },
     paymentId: { type: String, default: null },
+    // Number of the most recent invoice, e.g. JW/2026-27/0004
+    invoiceNo: { type: String, default: null },
     amountPaid: { type: Number, default: 0 },
     startedAt: { type: Date, default: null },
     expiresAt: { type: Date, default: null },
-    reportFrequency: { type: String, enum: ['off', 'monthly', 'weekly'], default: 'off' }
+    reportFrequency: { type: String, enum: ['off', 'monthly', 'weekly'], default: 'off' },
+    /**
+     * Immutable payment ledger — one entry per successful Razorpay payment.
+     * Receipts/invoices are rendered from this list, so a renewal never
+     * overwrites the previous receipt.
+     */
+    payments: [
+      {
+        paymentId: { type: String, default: null },
+        paymentLinkId: { type: String, default: null },
+        invoiceNo: { type: String, default: null },
+        plan: { type: String, enum: ['pro', 'builder'], default: 'pro' },
+        period: { type: String, enum: ['monthly', 'yearly'], default: 'monthly' },
+        amount: { type: Number, default: 0 },
+        currency: { type: String, default: 'INR' },
+        status: { type: String, enum: ['paid', 'refunded', 'failed'], default: 'paid' },
+        method: { type: String, default: null },
+        paidAt: { type: Date, default: Date.now },
+        periodStart: { type: Date, default: null },
+        periodEnd: { type: Date, default: null }
+      }
+    ]
   }
 }, {
   timestamps: true
 });
 
 userSchema.index({ 'homeLocation': '2dsphere' });
+
+// Receipt links resolve a user by invoice number, so keep that lookup indexed.
+userSchema.index({ 'subscription.payments.invoiceNo': 1 });
 
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) return next();

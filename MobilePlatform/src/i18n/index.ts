@@ -357,6 +357,20 @@ const dictionary = {
     hi: 'पूरे कोलफील्ड का इस महीने का सबसिडेंस सारांश अपने ईमेल पर पाएँ।'
   },
   'pro.emailSent': { en: 'Report sent to your email', hi: 'रिपोर्ट आपके ईमेल पर भेज दी गई' },
+  'pro.receipts': { en: 'Invoices & receipts', hi: 'इनवॉइस और रसीदें' },
+  'pro.receiptsHint': {
+    en: 'Every payment receipt is also emailed to you. Tap a receipt to open or print it.',
+    hi: 'हर भुगतान की रसीद ईमेल पर भी भेजी जाती है। रसीद खोलने या प्रिंट करने के लिए टैप करें।'
+  },
+  'pro.noReceipts': {
+    en: 'Your receipts will appear here after the first payment.',
+    hi: 'पहले भुगतान के बाद आपकी रसीदें यहाँ दिखेंगी।'
+  },
+  'pro.viewReceipt': { en: 'View receipt', hi: 'रसीद देखें' },
+  'pro.receiptFailed': {
+    en: 'Could not open the receipt. Check your internet connection and try again.',
+    hi: 'रसीद नहीं खुल सकी। इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।'
+  },
   'pro.proOnly': {
     en: 'Email reports are part of Pro and Builder plans.',
     hi: 'ईमेल रिपोर्ट प्रो और बिल्डर प्लान में शामिल हैं।'
@@ -374,8 +388,8 @@ const dictionary = {
     hi: 'कभी भी एक टैप में रद्द करें — कोई कॉल नहीं, कोई बंधन नहीं।'
   },
   'pro.faqInvoice': {
-    en: 'GST invoice is emailed with every payment receipt.',
-    hi: 'हर भुगतान रसीद के साथ GST इनवॉइस ईमेल पर मिलती है।'
+    en: 'A payment receipt with the invoice number is emailed after every successful payment — and it stays available in Plans → Invoices.',
+    hi: 'हर सफल भुगतान के बाद इनवॉइस नंबर सहित रसीद ईमेल पर भेजी जाती है — और प्लान → इनवॉइस में हमेशा उपलब्ध रहती है।'
   },
   'pro.faqData': {
     en: 'Same satellite data for everyone. Paid plans add reports, history and exports.',
