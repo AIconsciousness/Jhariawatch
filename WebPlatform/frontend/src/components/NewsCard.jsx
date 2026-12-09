@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, Clock } from 'lucide-react';
+import { SketchArrowUpRight, SketchClock } from './SketchIcons';
 import { categoryMeta } from '../config/news';
 import { relativeTime, formatNewsDate } from '../hooks/useNews';
 
@@ -48,7 +48,7 @@ const NewsCard = ({ item, language = 'en', variant = 'compact' }) => {
             <Chip category={item.category} language={language} />
             {age ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/55 px-2 py-1 text-[11px] font-medium text-white backdrop-blur">
-                <Clock className="h-3 w-3" />
+                <SketchClock className="h-3.5 w-3.5" />
                 {age}
               </span>
             ) : null}
@@ -70,7 +70,7 @@ const NewsCard = ({ item, language = 'en', variant = 'compact' }) => {
             </span>
             <span className="inline-flex flex-shrink-0 items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               {language === 'hi' ? 'पढ़ें' : 'Read'}
-              <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+              <SketchArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
             </span>
           </div>
         </div>

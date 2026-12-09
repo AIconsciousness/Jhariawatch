@@ -25,10 +25,10 @@ const PublicHeader = () => {
   return (
     <header className="sticky top-0 z-40 bg-sky-50/95 dark:bg-gray-800/95 backdrop-blur border-b border-sky-100 dark:border-gray-700">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
-            <img src="/logo.png" alt={BUSINESS.brand} className="w-9 h-9 rounded-lg" />
-            <span className="text-lg font-bold text-sky-700 dark:text-sky-300">{BUSINESS.brand}</span>
+        <div className="h-20 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5">
+            <img src="/logo.png" alt={BUSINESS.brand} className="w-11 h-11 rounded-xl" />
+            <span className="text-xl font-bold text-sky-700 dark:text-sky-300">{BUSINESS.brand}</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-6">

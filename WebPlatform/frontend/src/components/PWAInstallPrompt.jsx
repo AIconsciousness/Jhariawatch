@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Download, X } from 'lucide-react';
+import { SketchClose, SketchDownload } from './SketchIcons';
 import { useLanguage } from '../context/LanguageContext';
 
 const PWAInstallPrompt = () => {
@@ -61,39 +61,35 @@ const PWAInstallPrompt = () => {
   if (!showPrompt) return null;
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 bg-gradient-to-r from-red-600 to-orange-600 text-white p-4 shadow-2xl z-50 animate-slide-up">
-      <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 flex-1">
-          <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center flex-shrink-0">
-            <img src="/logo.png" alt="JhariaWatch" className="w-10 h-10 rounded-lg" />
-          </div>
-          <div className="flex-1">
-            <h3 className="font-bold text-lg">
-              {language === 'hi' ? 'ऐप इंस्टॉल करें' : 'Install App'}
-            </h3>
-            <p className="text-sm text-white/90">
-              {language === 'hi'
-                ? 'बेहतर अनुभव के लिए JhariaWatch ऐप इंस्टॉल करें'
-                : 'Install JhariaWatch app for better experience'}
-            </p>
-          </div>
+    <div className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl animate-slide-up rounded-2xl border border-white/12 bg-slate-950/95 p-3 text-white shadow-[0_24px_60px_-24px_rgba(2,6,23,0.9)] backdrop-blur-xl sm:inset-x-4 sm:bottom-5 sm:p-4">
+      <div className="flex items-center gap-3">
+        <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-white">
+          <img src="/logo.png" alt="JhariaWatch" className="h-9 w-9 rounded-lg" />
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleInstallClick}
-            className="bg-white text-red-600 px-6 py-3 rounded-lg font-semibold hover:bg-gray-100 transition flex items-center gap-2 whitespace-nowrap"
-          >
-            <Download className="w-5 h-5" />
-            {language === 'hi' ? 'इंस्टॉल करें' : 'Install'}
-          </button>
-          <button
-            onClick={handleDismiss}
-            className="p-2 hover:bg-white/10 rounded-lg transition"
-            aria-label="Close"
-          >
-            <X className="w-6 h-6" />
-          </button>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold">
+            {language === 'hi' ? 'ऐप इंस्टॉल करें' : 'Install the app'}
+          </h3>
+          <p className="mt-0.5 truncate text-xs text-slate-400">
+            {language === 'hi'
+              ? 'बेहतर अनुभव के लिए JhariaWatch ऐप इंस्टॉल करें'
+              : 'Install JhariaWatch for alerts on your phone'}
+          </p>
         </div>
+        <button
+          onClick={handleInstallClick}
+          className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+        >
+          <SketchDownload className="h-4 w-4" />
+          {language === 'hi' ? 'इंस्टॉल करें' : 'Install'}
+        </button>
+        <button
+          onClick={handleDismiss}
+          className="flex-shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+          aria-label="Close"
+        >
+          <SketchClose className="h-5 w-5" />
+        </button>
       </div>
     </div>
   );

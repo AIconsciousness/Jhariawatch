@@ -245,6 +245,182 @@ input:-webkit-autofill:focus {
   }
 }
 
+/* ===== Hand-drawn / field-notebook layer ===== */
+/* Pencil-stroke icons, paper tiles and the hero "headlamp" atmosphere that
+   follows the cursor. Everything degrades to a static, readable layout. */
+
+/* Every stroke in SketchIcons.jsx carries pathLength={100}, so a dash array of
+   100 covers the whole line and the offset can hide it completely. */
+.jw-sketch path,
+.jw-redraw path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+
+@keyframes jwPencil {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Draw the icon once, e.g. when it scrolls into view. */
+.jw-sketch-draw path {
+  animation: jwPencil 1.15s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+/* Draw it again on card hover, one stroke after another. */
+.group:hover .jw-redraw path,
+.group:focus-visible .jw-redraw path {
+  animation: jwPencil 1.05s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+.group:hover .jw-redraw path:nth-child(2) { animation-delay: 80ms; }
+.group:hover .jw-redraw path:nth-child(3) { animation-delay: 160ms; }
+.group:hover .jw-redraw path:nth-child(4) { animation-delay: 240ms; }
+.group:hover .jw-redraw path:nth-child(5) { animation-delay: 320ms; }
+.group:hover .jw-redraw path:nth-child(6) { animation-delay: 400ms; }
+
+/* Paper tile behind an icon — a note taped into a notebook, not a gradient chip. */
+.jw-paper-tile {
+  background-color: #fbfaf6;
+  background-image:
+    linear-gradient(rgba(15, 52, 96, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 52, 96, 0.05) 1px, transparent 1px);
+  background-size: 7px 7px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  border-radius: 0.85rem;
+  box-shadow: 2px 2px 0 rgba(15, 23, 42, 0.06);
+}
+
+.dark .jw-paper-tile {
+  background-color: rgba(255, 255, 255, 0.035);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 7px 7px;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Hand-drawn hover underline: scales out from the left with a hair of rotation. */
+.jw-pencil-underline { position: relative; }
+.jw-pencil-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.75;
+  transform: scaleX(0) rotate(-0.5deg);
+  transform-origin: left center;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.jw-pencil-underline:hover::after,
+.jw-pencil-underline:focus-visible::after {
+  transform: scaleX(1) rotate(-0.5deg);
+}
+
+/* Coarse paper grain — hides banding in the dark hero and stops it looking flat. */
+.jw-grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.6'/%3E%3C/svg%3E");
+}
+
+/* --- Hero atmosphere ------------------------------------------------- */
+/* --jw-px / --jw-py are 0…1 pointer coordinates written by Landing.jsx on the
+   hero <section>; children below read them, so no React re-render happens. */
+.jw-headlamp {
+  background: radial-gradient(
+    560px circle at calc(var(--jw-px, 0.62) * 100%) calc(var(--jw-py, 0.34) * 100%),
+    rgba(251, 191, 36, 0.1) 0%,
+    rgba(16, 185, 129, 0.07) 34%,
+    transparent 68%
+  );
+}
+
+.jw-strata {
+  -webkit-mask-image: radial-gradient(
+    430px circle at calc(var(--jw-px, 0.62) * 100%) calc(var(--jw-py, 0.34) * 100%),
+    #000 0%,
+    rgba(0, 0, 0, 0.45) 42%,
+    transparent 78%
+  );
+  mask-image: radial-gradient(
+    430px circle at calc(var(--jw-px, 0.62) * 100%) calc(var(--jw-py, 0.34) * 100%),
+    #000 0%,
+    rgba(0, 0, 0, 0.45) 42%,
+    transparent 78%
+  );
+}
+
+/* Card parallax — a few pixels only, driven by the same coordinates. */
+.jw-parallax {
+  transform: translate3d(
+    calc((var(--jw-px, 0.5) - 0.5) * 12px),
+    calc((var(--jw-py, 0.5) - 0.5) * 9px),
+    0
+  );
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes jwMote {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  18% { opacity: 0.5; }
+  80% { opacity: 0.3; }
+  100% { transform: translate3d(16px, -86px, 0); opacity: 0; }
+}
+
+.jw-mote {
+  animation: jwMote 15s linear infinite;
+  will-change: transform, opacity;
+}
+
+/* Cursor spotlight inside a card. */
+.jw-spot { position: relative; }
+.jw-spot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 320ms ease;
+  background: radial-gradient(
+    230px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(16, 185, 129, 0.13),
+    transparent 72%
+  );
+}
+.jw-spot:hover::before { opacity: 1; }
+
+.dark .jw-spot::before {
+  background: radial-gradient(
+    230px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(52, 211, 153, 0.16),
+    transparent 72%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jw-sketch-draw path,
+  .group:hover .jw-redraw path,
+  .jw-mote,
+  .jw-headlamp {
+    animation: none !important;
+  }
+  .jw-pencil-underline::after,
+  .jw-parallax {
+    transition: none !important;
+  }
+  .jw-parallax { transform: none; }
+}
+
 /* Printable invoice / receipt (/receipt/:invoiceNo) */
 @media print {
   .jw-no-print {

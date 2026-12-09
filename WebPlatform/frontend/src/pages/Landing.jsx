@@ -1,34 +1,38 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import {
-  Activity,
-  ArrowRight,
-  ArrowUpRight,
-  Bell,
-  Camera,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  Languages,
-  MapPin,
-  Menu,
-  Mountain,
-  Newspaper,
-  Phone,
-  Radio,
-  RefreshCw,
-  Satellite,
-  ShieldCheck,
-  Siren,
-  Users,
-  X
-} from 'lucide-react';
+  SketchActivity,
+  SketchArrowRight,
+  SketchArrowUpRight,
+  SketchBell,
+  SketchCamera,
+  SketchCheck,
+  SketchChevronDown,
+  SketchClock,
+  SketchClose,
+  SketchCrack,
+  SketchHazard,
+  SketchLanguage,
+  SketchMap,
+  SketchMenu,
+  SketchMountain,
+  SketchNewspaper,
+  SketchPeople,
+  SketchPhone,
+  SketchPin,
+  SketchRadio,
+  SketchRefresh,
+  SketchSatellite,
+  SketchShield
+} from '../components/SketchIcons';
 import LanguageToggle from '../components/LanguageToggle';
 import DarkModeToggle from '../components/DarkModeToggle';
 import AnimatedCounter from '../components/AnimatedCounter';
 import PWAInstallPrompt from '../components/PWAInstallPrompt';
 import Reveal from '../components/Reveal';
+import HeroAtmosphere from '../components/HeroAtmosphere';
+import SpotlightCard from '../components/SpotlightCard';
 import NewsCard, { NewsSkeleton } from '../components/NewsCard';
 import { BUSINESS, allEmails, allPhones, supportMailto, telHref } from '../config/business';
 import { useNews, relativeTime } from '../hooks/useNews';
@@ -52,38 +56,32 @@ const NAV_LINKS = [
 
 const FEATURES = [
   {
-    icon: Satellite,
-    tone: 'from-emerald-500 to-teal-500',
+    icon: SketchSatellite,
     en: ['Sentinel-1 monitoring', 'Radar backscatter time-series from ESA Sentinel-1, processed on Google Earth Engine.'],
     hi: ['सेंटिनल-1 निगरानी', 'ESA सेंटिनल-1 का रडार डेटा, Google Earth Engine पर प्रोसेस किया जाता है।']
   },
   {
-    icon: MapPin,
-    tone: 'from-sky-500 to-blue-500',
+    icon: SketchMap,
     en: ['Risk map of the coalfield', 'Every mapped zone ranked critical to stable, with its rate of ground movement.'],
     hi: ['कोयला क्षेत्र का जोखिम नक्शा', 'हर ज़ोन गंभीर से स्थिर तक वर्गीकृत, धंसाव दर के साथ।']
   },
   {
-    icon: Bell,
-    tone: 'from-amber-500 to-orange-500',
+    icon: SketchBell,
     en: ['Alerts that reach you', 'Push notifications when risk in your area changes — no refreshing required.'],
     hi: ['आप तक पहुंचने वाली चेतावनी', 'आपके क्षेत्र का जोखिम बदलते ही पुश सूचना — बार-बार देखने की ज़रूरत नहीं।']
   },
   {
-    icon: Camera,
-    tone: 'from-violet-500 to-purple-500',
+    icon: SketchCamera,
     en: ['Report a crack', 'Send a photo of a new crack or sinkhole so the next scan can prioritise it.'],
     hi: ['दरार की रिपोर्ट', 'नई दरार या गड्ढे की फोटो भेजें, अगले स्कैन में उसे प्राथमिकता मिलेगी।']
   },
   {
-    icon: ShieldCheck,
-    tone: 'from-teal-500 to-emerald-500',
+    icon: SketchShield,
     en: ['Safety guidance', 'What to do before, during and after a subsidence event, in plain language.'],
     hi: ['सुरक्षा मार्गदर्शन', 'धंसाव से पहले, दौरान और बाद में क्या करें — आसान भाषा में।']
   },
   {
-    icon: Languages,
-    tone: 'from-rose-500 to-pink-500',
+    icon: SketchLanguage,
     en: ['Hindi and English', 'The whole product — map labels, alerts, safety steps — in both languages.'],
     hi: ['हिंदी और अंग्रेज़ी', 'पूरा ऐप — नक्शा, चेतावनी, सुरक्षा कदम — दोनों भाषाओं में।']
   }
@@ -148,6 +146,7 @@ const Landing = () => {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const heroRef = useRef(null);
 
   const {
     items: news,
@@ -165,6 +164,44 @@ const Landing = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  // Hero "headlamp": pointer position is written to the section as two custom
+  // properties, so the strata reveal and the card parallax follow the cursor
+  // without a single React render. Skipped for touch screens and for visitors
+  // who asked their OS for less motion.
+  useEffect(() => {
+    const node = heroRef.current;
+    if (!node || typeof window === 'undefined') return undefined;
+
+    const reduce =
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const finePointer =
+      window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+    if (reduce || !finePointer) return undefined;
+
+    let frame = 0;
+    let nextX = 0.62;
+    let nextY = 0.34;
+
+    const onPointerMove = (event) => {
+      const rect = node.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      nextX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+      nextY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        node.style.setProperty('--jw-px', nextX.toFixed(4));
+        node.style.setProperty('--jw-py', nextY.toFixed(4));
+      });
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const riskCounts = stats?.byRiskLevel || {};
   const totalZones = Number(stats?.totalZones) || 0;
   const maxRate = Number(stats?.maxSubsidenceRate) || 0;
@@ -173,6 +210,17 @@ const Landing = () => {
   const criticalZones = Number(riskCounts.critical) || 0;
   const highZones = Number(riskCounts.high) || 0;
   const [featureNews, ...restNews] = news;
+
+  // The hero behind the sticky header is dark in both themes, so the header
+  // starts with light text and only switches to theme colours once it has a
+  // panel behind it.
+  const navTone = scrolled
+    ? 'text-slate-600 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white'
+    : 'text-slate-300 hover:text-white';
+  const brandTone = scrolled ? 'text-slate-900 dark:text-white' : 'text-white';
+  const quietTone = scrolled
+    ? 'text-slate-700 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800'
+    : 'text-slate-200 hover:bg-white/10';
 
   return (
     <div className="min-h-screen bg-white text-slate-900 transition-colors dark:bg-gray-950 dark:text-gray-100">
@@ -184,10 +232,14 @@ const Landing = () => {
             : 'border-b border-transparent bg-transparent'
         }`}
       >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2.5">
-            <img src="/logo.png" alt={BUSINESS.brand} className="h-9 w-9 rounded-xl" />
-            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+        <div className="mx-auto flex h-20 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="group flex items-center gap-3">
+            <img
+              src="/logo.png"
+              alt={BUSINESS.brand}
+              className="h-12 w-12 rounded-2xl ring-1 ring-slate-900/10 transition-transform duration-500 group-hover:-rotate-3 dark:ring-white/20 sm:h-[3.25rem] sm:w-[3.25rem]"
+            />
+            <span className={`text-xl font-bold tracking-tight sm:text-[1.4rem] ${brandTone}`}>
               {BUSINESS.brand}
             </span>
           </Link>
@@ -197,34 +249,33 @@ const Landing = () => {
               <a
                 key={link.href}
                 href={link.href}
-                className="relative text-sm font-medium text-slate-600 transition hover:text-slate-900 dark:text-gray-400 dark:hover:text-white"
+                className={`jw-pencil-underline text-sm font-medium transition ${navTone}`}
               >
                 {hi ? link.hi : link.en}
               </a>
             ))}
             <Link
               to="/pricing"
-              className="text-sm font-medium text-slate-600 transition hover:text-slate-900 dark:text-gray-400 dark:hover:text-white"
+              className={`jw-pencil-underline text-sm font-medium transition ${navTone}`}
             >
               {hi ? 'प्राइसिंग' : 'Pricing'}
             </Link>
           </nav>
 
           <div className="hidden items-center gap-3 lg:flex">
-            <LanguageToggle className="text-slate-500 dark:text-gray-400" />
+            <LanguageToggle className={scrolled ? 'text-slate-500 dark:text-gray-400' : 'text-slate-300'} />
             <DarkModeToggle />
             <Link
               to="/login"
-              className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800"
+              className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${quietTone}`}
             >
               {hi ? 'लॉगिन' : 'Login'}
             </Link>
             <Link
               to="/register"
-              className="group inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
+              className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
             >
               {hi ? 'मुफ़्त खाता' : 'Get started'}
-              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
             </Link>
           </div>
 
@@ -234,9 +285,9 @@ const Landing = () => {
               type="button"
               onClick={() => setMenuOpen((value) => !value)}
               aria-label={hi ? 'मेन्यू' : 'Menu'}
-              className="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-800"
+              className={`rounded-lg p-2 transition ${quietTone}`}
             >
-              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {menuOpen ? <SketchClose className="h-5 w-5" /> : <SketchMenu className="h-5 w-5" />}
             </button>
           </div>
         </div>
@@ -293,18 +344,22 @@ const Landing = () => {
       </header>
 
       {/* HERO */}
-      <section className="relative isolate overflow-hidden bg-[#070b16] pb-20 pt-28 text-white sm:pb-24 sm:pt-32">
+      <section
+        ref={heroRef}
+        className="relative isolate overflow-hidden bg-[#070b16] pb-20 pt-32 text-white sm:pb-24 sm:pt-36"
+      >
         <div
-          className="jw-grid-mask pointer-events-none absolute inset-0 opacity-[0.22]"
+          className="jw-grid-mask pointer-events-none absolute inset-0 opacity-[0.16]"
           style={{
             backgroundImage:
               'linear-gradient(to right, rgba(148,163,184,0.32) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.32) 1px, transparent 1px)',
             backgroundSize: '64px 64px'
           }}
         />
-        <div className="jw-blob pointer-events-none absolute -left-32 top-0 h-96 w-96 rounded-full bg-emerald-500/25 blur-[110px]" />
-        <div className="jw-blob-slow pointer-events-none absolute -right-24 top-24 h-80 w-80 rounded-full bg-sky-500/20 blur-[110px]" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-white dark:to-gray-950" />
+        <div className="jw-blob pointer-events-none absolute -left-32 top-0 h-96 w-96 rounded-full bg-emerald-500/20 blur-[120px]" />
+        <div className="jw-blob-slow pointer-events-none absolute -right-24 top-24 h-80 w-80 rounded-full bg-sky-500/15 blur-[120px]" />
+        <HeroAtmosphere />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-white dark:to-gray-950" />
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:px-8">
           <div>
@@ -315,7 +370,7 @@ const Landing = () => {
 
             <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
               {hi ? 'ज़मीन धंसने से पहले ' : 'Know the ground '}
-              <span className="jw-gradient-text bg-gradient-to-r from-emerald-300 via-teal-200 to-sky-300">
+              <span className="bg-gradient-to-br from-emerald-200 via-emerald-300 to-teal-400 bg-clip-text text-transparent">
                 {hi ? 'जानिए' : 'before it moves'}
               </span>
             </h1>
@@ -329,35 +384,34 @@ const Landing = () => {
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/register"
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-[0_18px_40px_-18px_rgba(16,185,129,0.85)] transition hover:bg-emerald-400"
+                className="inline-flex items-center justify-center rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-[0_18px_40px_-18px_rgba(16,185,129,0.85)] transition hover:bg-emerald-400"
               >
                 {hi ? 'मुफ़्त में शुरू करें' : 'Start free — check my area'}
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
               <a
                 href="#updates"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:border-white/35 hover:bg-white/10"
+                className="group inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:border-white/35 hover:bg-white/10"
               >
-                <Newspaper className="h-4 w-4" />
+                <SketchNewspaper className="h-[1.15rem] w-[1.15rem] text-slate-300 transition-colors group-hover:text-white" />
                 {hi ? 'आज की खबरें' : "Today's coalfield news"}
               </a>
             </div>
 
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400">
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-300">
               {[
                 hi ? 'मुफ़्त प्लान उपलब्ध' : 'Free plan available',
                 hi ? 'कार्ड की ज़रूरत नहीं' : 'No card required',
                 hi ? 'हिंदी + English' : 'हिंदी + English'
               ].map((line) => (
                 <span key={line} className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <SketchCheck className="h-4 w-4 text-emerald-400" />
                   {line}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="relative">
+          <div className="relative jw-parallax">
             <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-emerald-500/25 via-transparent to-sky-500/25 blur-2xl" />
             <div className="relative rounded-3xl border border-white/10 bg-white/[0.045] p-5 shadow-2xl backdrop-blur-xl sm:p-6">
               <div className="flex items-center justify-between gap-3">
@@ -370,7 +424,7 @@ const Landing = () => {
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                  <Radio className="h-3 w-3" />
+                  <SketchRadio className="h-3.5 w-3.5" />
                   {hi ? 'सक्रिय' : 'active'}
                 </span>
               </div>
@@ -394,7 +448,7 @@ const Landing = () => {
                       onClick={refetchStats}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/10"
                     >
-                      <RefreshCw className="h-3 w-3" />
+                      <SketchRefresh className="h-3.5 w-3.5" />
                       {hi ? 'फिर कोशिश' : 'Retry'}
                     </button>
                     <Link
@@ -495,7 +549,7 @@ const Landing = () => {
                       className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-emerald-300 transition hover:text-emerald-200"
                     >
                       {hi ? 'अपना क्षेत्र देखें' : 'Check my area'}
-                      <ArrowUpRight className="h-3.5 w-3.5" />
+                      <SketchArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 hover:-translate-y-0.5" />
                     </Link>
                   </div>
 
@@ -512,7 +566,7 @@ const Landing = () => {
         <div className="border-b border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-950">
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
             <span className="flex flex-shrink-0 items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-red-600 dark:bg-red-500/10 dark:text-red-400">
-              <Activity className="h-3 w-3" />
+              <SketchActivity className="h-3.5 w-3.5" />
               {hi ? 'लाइव' : 'Live'}
             </span>
             <div className="jw-marquee relative min-w-0 flex-1">
@@ -538,7 +592,7 @@ const Landing = () => {
               className="hidden flex-shrink-0 items-center gap-1 text-[11px] font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400 sm:inline-flex"
             >
               {hi ? 'सभी खबरें' : 'All news'}
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <SketchArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
@@ -548,7 +602,8 @@ const Landing = () => {
       <section id="features" className="relative bg-white py-20 dark:bg-gray-950 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <Reveal className="max-w-2xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
+              <span className="h-px w-6 bg-emerald-600/60 dark:bg-emerald-400/60" />
               {hi ? 'क्या मिलता है' : 'What you get'}
             </p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
@@ -567,11 +622,9 @@ const Landing = () => {
               const Icon = feature.icon;
               return (
                 <Reveal key={copy[0]} delay={index * 70}>
-                  <div className="group h-full rounded-2xl border border-slate-200 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_50px_-30px_rgba(15,23,42,0.5)] dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700">
-                    <div
-                      className={`inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${feature.tone} text-white shadow-sm transition-transform duration-300 group-hover:scale-110`}
-                    >
-                      <Icon className="h-5 w-5" />
+                  <SpotlightCard className="jw-spot group h-full overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_24px_50px_-30px_rgba(15,23,42,0.5)] dark:border-gray-800 dark:bg-gray-900 dark:hover:border-gray-700">
+                    <div className="jw-paper-tile inline-flex h-[3.25rem] w-[3.25rem] -rotate-2 items-center justify-center text-slate-800 transition-transform duration-500 group-hover:rotate-0 group-hover:scale-105 dark:text-slate-100">
+                      <Icon className="jw-redraw h-8 w-8" />
                     </div>
                     <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
                       {copy[0]}
@@ -579,7 +632,8 @@ const Landing = () => {
                     <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-gray-400">
                       {copy[1]}
                     </p>
-                  </div>
+                    <span className="mt-4 block h-px w-8 bg-slate-300 transition-all duration-500 group-hover:w-16 group-hover:bg-emerald-500 dark:bg-gray-700 dark:group-hover:bg-emerald-400" />
+                  </SpotlightCard>
                 </Reveal>
               );
             })}
@@ -597,35 +651,35 @@ const Landing = () => {
                 value: totalZones,
                 suffix: '',
                 label: hi ? 'मैप किए गए जोखिम ज़ोन' : 'Risk zones mapped',
-                icon: MapPin,
+                icon: SketchPin,
                 tone: 'text-emerald-600 dark:text-emerald-400'
               },
               {
                 value: coveredArea,
                 suffix: ' km²',
                 label: hi ? 'समीक्षित क्षेत्र' : 'Area under review',
-                icon: Mountain,
+                icon: SketchMountain,
                 tone: 'text-sky-600 dark:text-sky-400'
               },
               {
                 value: Math.round(Number(stats?.totalPopulationAtRisk) || 0),
                 suffix: '',
                 label: hi ? 'मैप ज़ोन में रहने वाले लोग' : 'People in mapped zones',
-                icon: Users,
+                icon: SketchPeople,
                 tone: 'text-amber-600 dark:text-amber-400'
               },
               {
                 value: Number(maxRate.toFixed(1)),
                 suffix: ' mm/yr',
                 label: hi ? 'अधिकतम धंसाव दर' : 'Peak subsidence rate',
-                icon: Siren,
+                icon: SketchHazard,
                 tone: 'text-red-600 dark:text-red-400'
               }
             ].map((stat, index) => (
               <Reveal key={stat.label} delay={index * 80}>
-                <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-950">
-                  <stat.icon className={`h-5 w-5 ${stat.tone}`} />
-                  <p className="mt-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                <div className="group h-full rounded-2xl border border-slate-200 bg-white p-5 transition-colors hover:border-slate-300 dark:border-gray-800 dark:bg-gray-950 dark:hover:border-gray-700">
+                  <stat.icon className="jw-redraw h-6 w-6" />
+                  <p className={`mt-3 text-2xl font-bold tracking-tight ${stat.tone}`}>
                     {statsLoading ? (
                       <span className="inline-block h-7 w-20 animate-pulse rounded bg-slate-100 dark:bg-gray-800" />
                     ) : statsError ? (
@@ -674,7 +728,7 @@ const Landing = () => {
                 disabled={newsLoading}
                 className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60 dark:border-gray-800 dark:text-gray-300 dark:hover:bg-gray-900"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${newsLoading ? 'animate-spin' : ''}`} />
+                <SketchRefresh className={`h-4 w-4 ${newsLoading ? 'animate-spin' : ''}`} />
                 {hi ? 'रीफ़्रेश' : 'Refresh'}
               </button>
               <Link
@@ -682,14 +736,14 @@ const Landing = () => {
                 className="group inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
               >
                 {hi ? 'सभी खबरें' : 'All updates'}
-                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
+                <SketchArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5" />
               </Link>
             </div>
           </div>
 
           {newsError ? (
             <div className="mt-8 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-500/30 dark:bg-amber-500/10">
-              <Siren className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-600 dark:text-amber-400" />
+              <SketchHazard className="mt-0.5 h-6 w-6 flex-shrink-0 text-amber-600 dark:text-amber-400" />
               <div>
                 <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
                   {hi ? 'खबरें अभी लोड नहीं हो पाईं' : 'Could not load the news feed'}
@@ -729,7 +783,7 @@ const Landing = () => {
 
           {newsMeta.fetchedAt ? (
             <p className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-gray-500">
-              <Clock className="h-3.5 w-3.5" />
+              <SketchClock className="h-3.5 w-3.5" />
               {hi ? 'अंतिम सिंक' : 'Last synced'} {relativeTime(newsMeta.fetchedAt, language)}
               <span className="text-slate-400">·</span>
               {newsMeta.cached
@@ -950,21 +1004,21 @@ const Landing = () => {
               <div className="mt-7 space-y-3">
                 {[
                   {
-                    icon: Mountain,
+                    icon: SketchCrack,
                     title: hi ? 'संरचनात्मक क्षति' : 'Structural damage',
                     body: hi
                       ? 'घरों और इमारतों में दरारें, झुकाव और गिरने का खतरा'
                       : 'Cracks, tilting and collapse risk for homes and buildings'
                   },
                   {
-                    icon: Users,
+                    icon: SketchPeople,
                     title: hi ? 'सामाजिक प्रभाव' : 'Social impact',
                     body: hi
                       ? 'परिवारों का विस्थापन और आजीविका पर असर'
                       : 'Displacement of families and impact on livelihoods'
                   },
                   {
-                    icon: Siren,
+                    icon: SketchHazard,
                     title: hi ? 'पर्यावरणीय खतरे' : 'Environmental hazards',
                     body: hi
                       ? 'भूमिगत आग, प्रदूषण और जल स्रोतों को नुकसान'
@@ -973,9 +1027,9 @@ const Landing = () => {
                 ].map((item) => (
                   <div
                     key={item.title}
-                    className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-slate-300 hover:bg-white dark:border-gray-800 dark:bg-gray-900/60 dark:hover:border-gray-700"
+                    className="group flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4 transition hover:border-slate-300 hover:bg-white dark:border-gray-800 dark:bg-gray-900/60 dark:hover:border-gray-700"
                   >
-                    <item.icon className="mt-0.5 h-5 w-5 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <item.icon className="jw-redraw mt-0.5 h-6 w-6 flex-shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <div>
                       <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.title}</p>
                       <p className="mt-0.5 text-sm text-slate-600 dark:text-gray-400">{item.body}</p>
@@ -1004,7 +1058,7 @@ const Landing = () => {
                 className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 transition hover:text-emerald-800 dark:text-emerald-400"
               >
                 {hi ? 'संपर्क करें' : 'Contact us'}
-                <ArrowUpRight className="h-4 w-4" />
+                <SketchArrowUpRight className="h-4 w-4 transition-transform duration-300 hover:-translate-y-0.5" />
               </Link>
             </Reveal>
 
@@ -1024,7 +1078,7 @@ const Landing = () => {
                         <span className="text-sm font-semibold text-slate-900 dark:text-white">
                           {copy.q}
                         </span>
-                        <ChevronDown
+                        <SketchChevronDown
                           className={`h-4 w-4 flex-shrink-0 text-slate-400 transition-transform duration-300 ${
                             open ? 'rotate-180' : ''
                           }`}
@@ -1076,7 +1130,7 @@ const Landing = () => {
                 className="group inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-emerald-800 shadow-lg transition hover:bg-emerald-50"
               >
                 {hi ? 'मुफ़्त खाता बनाएं' : 'Create free account'}
-                <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
+                <SketchArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
               <Link
                 to="/pricing"
@@ -1088,7 +1142,7 @@ const Landing = () => {
                 href={telHref(allPhones()[0])}
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/40 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20"
               >
-                <Phone className="h-4 w-4" />
+                <SketchPhone className="h-4 w-4" />
                 {allPhones()[0]}
               </a>
             </div>
@@ -1104,9 +1158,9 @@ const Landing = () => {
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-6">
             <div className="lg:col-span-2">
-              <div className="flex items-center gap-2.5">
-                <img src="/logo.png" alt={BUSINESS.brand} className="h-9 w-9 rounded-xl" />
-                <span className="text-lg font-bold text-white">{BUSINESS.brand}</span>
+              <div className="flex items-center gap-3">
+                <img src="/logo.png" alt={BUSINESS.brand} className="h-11 w-11 rounded-xl ring-1 ring-white/15" />
+                <span className="text-xl font-bold text-white">{BUSINESS.brand}</span>
               </div>
               <p className="mt-3 max-w-sm text-sm leading-relaxed">{BUSINESS.productSummary}</p>
               <p className="mt-4 text-[11px] uppercase tracking-[0.12em] text-slate-500">
@@ -1159,7 +1213,7 @@ const Landing = () => {
                 {allPhones().map((number) => (
                   <li key={number}>
                     <a href={telHref(number)} className="inline-flex items-center gap-2 transition hover:text-white">
-                      <Phone className="h-3.5 w-3.5 flex-shrink-0" />
+                      <SketchPhone className="h-3.5 w-3.5 flex-shrink-0" />
                       {number}
                     </a>
                   </li>
@@ -1182,7 +1236,7 @@ const Landing = () => {
 
           <div className="mt-12 flex flex-col gap-4 border-t border-white/10 pt-6 text-[11px] leading-relaxed text-slate-500 sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-emerald-400" />
+              <SketchShield className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400" />
               {hi
                 ? `भुगतान ${BUSINESS.paymentPartner} के सुरक्षित चेकआउट से होते हैं (UPI, कार्ड, नेटबैंकिंग)। हम आपके कार्ड का विवरण कभी सेव नहीं करते।`
                 : `Payments are processed by ${BUSINESS.paymentPartner} (UPI, cards, netbanking). We never see or store your card details.`}
