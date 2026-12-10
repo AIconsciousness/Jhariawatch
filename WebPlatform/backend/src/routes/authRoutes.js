@@ -8,6 +8,17 @@ const User = require('../models/User');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { verifyFirebaseToken } = require('../services/firebaseService');
 const { sendEmail, emailTemplates } = require('../services/emailService');
+const billingStore = require('../services/billingStore');
+
+/**
+ * Keeps the PostgreSQL billing mirror in sync with the Mongo user.
+ * Non-blocking and self-contained: Mongo stays authoritative, and a Postgres
+ * outage simply leaves the customer row to be created at first checkout.
+ */
+const mirrorCustomer = (user) => {
+  if (!billingStore.isEnabled() || !user) return;
+  billingStore.syncSubscription(user, { source: 'system' });
+};
 
 const JWT_SECRET = process.env.JWT_SECRET || 'jharia-watch-secret-key-2025';
 
@@ -115,7 +126,10 @@ router.post('/register', [
 
     const user = new User(userData);
     await user.save();
-    
+
+    // Mirror the new account into the PostgreSQL customer ledger (non-blocking).
+    mirrorCustomer(user);
+
     console.log('✅ User saved:', user._id);
 
     const token = generateToken(user._id);
@@ -612,6 +626,9 @@ router.put('/profile', authMiddleware, async (req, res) => {
         error: { code: 'USER_NOT_FOUND', message: { en: 'Account not found', hi: 'खाता नहीं मिला' } }
       });
     }
+
+    // Refresh the billing-identity snapshot (name / phone / address may change).
+    mirrorCustomer(user);
 
     res.json({
       success: true,

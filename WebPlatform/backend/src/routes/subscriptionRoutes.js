@@ -6,6 +6,7 @@ const Counter = require('../models/Counter');
 const billing = require('../config/billing');
 const authMiddleware = require('../middlewares/authMiddleware');
 const { sendEmail, emailTemplates } = require('../services/emailService');
+const billingStore = require('../services/billingStore');
 
 const router = express.Router();
 
@@ -83,6 +84,23 @@ const PLANS = {
 
 const PAISE = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Plans are priced tax-inclusive, so the invoice has to split the GST out of
+ * the amount actually charged. 18% is the standard rate for SaaS in India;
+ * override with BILLING_GST_RATE if that ever changes.
+ */
+const GST_RATE = Number(process.env.BILLING_GST_RATE || 18);
+
+const taxSplit = (amountPaise) => {
+  const gross = Math.round(Number(amountPaise || 0));
+  if (!GST_RATE) return { taxPaise: 0, taxablePaise: gross };
+  const taxablePaise = Math.round((gross * 100) / (100 + GST_RATE));
+  return { taxPaise: gross - taxablePaise, taxablePaise };
+};
+
+const planNames = (planId) => (PLANS[planId] && PLANS[planId].name) || PLANS.pro.name;
+
 
 const isConfigured = () => Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
 
@@ -207,6 +225,78 @@ const subscriptionPayload = (user) => {
 };
 
 /**
+ * Mirrors a captured payment into the PostgreSQL finance ledger.
+ *
+ * MongoDB is already saved by the time this runs, so every failure here is
+ * logged and swallowed: a ledger outage must never turn a good payment into an
+ * error the buyer can see. POST /api/billing/sync repairs any gap.
+ */
+const mirrorPayment = async ({
+  user,
+  payment,
+  source = 'webhook',
+  providerPayload = null,
+  methodDetail = null,
+  referenceId = null,
+  ip = null,
+  userAgent = null,
+  renewing = false
+}) => {
+  if (!billingStore.isEnabled()) return null;
+
+  try {
+    const seller = billing.seller();
+    const amountPaise = Math.round(Number(payment.amount || 0) * PAISE);
+    const tax = taxSplit(amountPaise);
+    const invoiceNo = payment.invoiceNo || null;
+    const paid = payment.status === 'paid';
+
+    return await billingStore.recordPayment({
+      user,
+      plan: payment.plan,
+      period: payment.period,
+      amountPaise,
+      taxPaise: tax.taxPaise,
+      paymentId: payment.paymentId || null,
+      linkId: payment.paymentLinkId || null,
+      referenceId,
+      status: paid ? 'captured' : payment.status === 'refunded' ? 'refunded' : 'failed',
+      captured: paid,
+      method: payment.method || null,
+      methodDetail,
+      paidAt: payment.paidAt || null,
+      periodStart: payment.periodStart || null,
+      periodEnd: payment.periodEnd || null,
+      invoiceNo,
+      invoiceSequence: invoiceNo ? Number(String(invoiceNo).split('/').pop()) || null : null,
+      seller: {
+        legalName: seller.legalName,
+        gstin: seller.gstin,
+        address: seller.address,
+        email: seller.supportEmail,
+        phone: seller.supportPhone,
+        website: seller.website
+      },
+      planNames: planNames(payment.plan),
+      description: `JhariaWatch ${planNames(payment.plan).en} plan — ${
+        payment.period === 'yearly' ? '1 year' : '1 month'
+      }`,
+      source,
+      notes: { invoiceNo, gateway: 'razorpay', renewing: Boolean(renewing) },
+      providerPayload,
+      receiptToken: invoiceNo ? billing.receiptToken(invoiceNo) : null,
+      receiptUrl: invoiceNo ? billing.receiptLink(invoiceNo) : null,
+      ip,
+      userAgent,
+      reason: renewing ? 'renewal' : 'purchase'
+    });
+  } catch (error) {
+    console.error('Billing ledger mirror failed:', error.message);
+    return null;
+  }
+};
+
+/**
  * Records a successful payment and activates/extends the plan.
  * Idempotent: the same Razorpay payment id is never applied twice (both
  * /verify and the webhook call this for the same payment).
@@ -280,10 +370,21 @@ const sendReceipt = async (user, receipt) => {
     const result = await sendEmail(user.email, emailTemplates.subscriptionReceipt(user, receipt));
     if (!result?.success) {
       console.warn('Subscription receipt email not delivered:', user.email);
+      await billingStore.markInvoiceEmail({
+        invoiceNo: receipt.invoiceNo,
+        error: String(result?.error || 'not delivered').slice(0, 500)
+      });
+    } else {
+      await billingStore.markInvoiceEmail({
+        invoiceNo: receipt.invoiceNo,
+        provider: result.provider || 'email',
+        messageId: result.messageId || null
+      });
     }
     return result;
   } catch (error) {
     console.error('Subscription receipt email failed:', error.message);
+    await billingStore.markInvoiceEmail({ invoiceNo: receipt.invoiceNo, error: error.message.slice(0, 500) });
     return { success: false };
   }
 };
@@ -296,13 +397,34 @@ const paymentMeta = async (paymentId) => {
     return {
       method: payment?.method || null,
       paidAt: payment?.created_at ? new Date(payment.created_at * 1000) : null,
-      amountPaise: payment?.amount || null
+      amountPaise: payment?.amount || null,
+      raw: payment || null
     };
   } catch (error) {
     console.warn('Could not read Razorpay payment', paymentId, error.message);
     return {};
   }
 };
+
+/**
+ * Flattens the instrument detail Razorpay returns into the columns the ledger
+ * stores (card network/last4, bank, wallet, UPI vpa, RRN, failure reason).
+ */
+const instrumentDetail = (payment) => ({
+  card_network: payment?.card?.network || null,
+  card_last4: payment?.card?.last4 || null,
+  card_type: payment?.card?.type || null,
+  bank: payment?.bank || null,
+  wallet: payment?.wallet || null,
+  vpa: payment?.vpa || null,
+  upi_transaction_id: payment?.acquirer_data?.upi_transaction_id || null,
+  rrn: payment?.acquirer_data?.rrn || null,
+  error_code: payment?.error_code || null,
+  error_description: payment?.error_description || null,
+  error_source: payment?.error_source || null,
+  error_step: payment?.error_step || null,
+  error_reason: payment?.error_reason || null
+});
 
 // GET /api/subscription/plans  — public price list
 router.get('/plans', (req, res) => {
@@ -415,6 +537,25 @@ router.post('/checkout', authMiddleware, async (req, res) => {
     };
     await user.save();
 
+    // Ledger: every checkout attempt is its own row (conversion + traceability).
+    await billingStore.recordCheckoutSession({
+      user,
+      plan: planId,
+      period,
+      amountPaise,
+      currency: billing.currency,
+      referenceId: link.reference_id || referenceId,
+      link,
+      description: `JhariaWatch ${plan.name.en} plan — ${period === 'yearly' ? '1 year' : '1 month'} (${
+        billing.seller().legalName
+      })`,
+      callbackUrl: `${billing.website}/pro?status=success`,
+      notes: { userId: String(user._id), plan: planId, period, email: user.email, referenceId },
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      ip: req.ip,
+      userAgent: req.headers['user-agent'] || null
+    });
+
     res.json({
       success: true,
       data: {
@@ -525,7 +666,29 @@ router.post('/verify', authMiddleware, async (req, res) => {
     });
 
     const invoice = receiptPayload(user, result.payment);
-    if (result.activated) await sendReceipt(user, invoice);
+    if (result.activated) {
+      await sendReceipt(user, invoice);
+
+      // Ledger mirror (Postgres): payment detail, GST split, invoice, ledger rows.
+      await mirrorPayment({
+        user,
+        payment: result.payment,
+        source: 'verify',
+        providerPayload: meta.raw || null,
+        methodDetail: meta.raw ? instrumentDetail(meta.raw) : null,
+        referenceId: meta.raw?.notes?.referenceId || null,
+        ip: req.ip,
+        userAgent: req.headers['user-agent'] || null,
+        renewing: Boolean(pending.expiresAt && new Date(pending.expiresAt).getTime() > Date.now())
+      });
+
+      await billingStore.markCheckoutSession({
+        linkId: result.payment.paymentLinkId || paymentLinkId || pending.paymentLinkId,
+        status: 'paid',
+        paidAt: result.payment.paidAt,
+        payload: meta.raw || null
+      });
+    }
 
     res.json({
       success: true,
@@ -570,6 +733,19 @@ router.post('/cancel', authMiddleware, async (req, res) => {
       expiresAt: new Date()
     };
     await user.save();
+
+    // Ledger: mirror the downgrade and record who cancelled.
+    await billingStore.syncSubscription(user, { source: 'system', reason: 'cancel', forceLog: true });
+    await billingStore.audit({
+      actorType: 'user',
+      actorId: String(user._id),
+      action: 'subscription.cancelled',
+      entity: 'subscription',
+      entityId: String(user._id),
+      ip: req.ip,
+      userAgent: req.headers['user-agent'] || null,
+      metadata: { plan: 'free' }
+    });
 
     res.json({
       success: true,
@@ -751,8 +927,23 @@ router.post('/webhook', async (req, res) => {
   const event = req.body?.event;
   const payload = req.body?.payload || {};
 
+  // Store the delivery before processing so a failure can always be replayed.
+  const webhookRecord = await billingStore.recordWebhookEvent({
+    providerEventId: req.headers['x-razorpay-event-id'] ? String(req.headers['x-razorpay-event-id']) : null,
+    eventType: String(event || 'unknown'),
+    signature,
+    signatureValid: true,
+    headers: {
+      'x-razorpay-signature': signature,
+      'x-razorpay-event-id': req.headers['x-razorpay-event-id'] || null,
+      'user-agent': req.headers['user-agent'] || null
+    },
+    payload: req.body
+  });
+
   try {
     if (event !== 'payment_link.paid' && event !== 'payment.captured') {
+      await billingStore.markWebhookProcessed({ id: webhookRecord?.id || null, action: 'ignored-event' });
       return res.json({ success: true, event, ignored: true });
     }
 
@@ -762,11 +953,13 @@ router.post('/webhook', async (req, res) => {
     const userId = notes.userId;
 
     if (!userId) {
+      await billingStore.markWebhookProcessed({ id: webhookRecord?.id || null, action: 'ignored-missing-user' });
       return res.json({ success: true, event, ignored: 'missing-user' });
     }
 
     const user = await User.findById(userId);
     if (!user) {
+      await billingStore.markWebhookProcessed({ id: webhookRecord?.id || null, action: 'ignored-user-not-found' });
       return res.json({ success: true, event, ignored: 'user-not-found' });
     }
 
@@ -789,6 +982,37 @@ router.post('/webhook', async (req, res) => {
 
     if (result.activated) {
       await sendReceipt(user, receiptPayload(user, result.payment));
+
+      // Ledger mirror (Postgres) for the server-to-server confirmation path.
+      const mirrored = await mirrorPayment({
+        user,
+        payment: result.payment,
+        source: 'webhook',
+        providerPayload: payment || link,
+        methodDetail: payment ? instrumentDetail(payment) : null,
+        referenceId: link?.reference_id || notes.referenceId || null,
+        ip: req.ip,
+        userAgent: req.headers['user-agent'] || null
+      });
+
+      await billingStore.markWebhookProcessed({
+        id: webhookRecord?.id || null,
+        paymentRowId: mirrored?.payment?.id || null,
+        action: 'subscription.activated'
+      });
+
+      await billingStore.markCheckoutSession({
+        linkId: link?.id || user.subscription?.paymentLinkId || null,
+        referenceId: link?.reference_id || notes.referenceId || null,
+        status: 'paid',
+        paidAt: result.payment?.paidAt,
+        payload: link
+      });
+    } else {
+      await billingStore.markWebhookProcessed({
+        id: webhookRecord?.id || null,
+        action: result.duplicate ? 'already-applied' : 'no-action'
+      });
     }
 
     res.json({
@@ -800,6 +1024,11 @@ router.post('/webhook', async (req, res) => {
     });
   } catch (error) {
     console.error('Razorpay webhook error:', error.message);
+    await billingStore.markWebhookProcessed({
+      id: webhookRecord?.id || null,
+      action: 'failed',
+      error: String(error.message || 'webhook failed').slice(0, 500)
+    });
     res.status(500).json({
       success: false,
       error: { code: 'WEBHOOK_FAILED', message: { en: 'Webhook processing failed', hi: 'वेबहुक प्रोसेस नहीं हो सका' } }

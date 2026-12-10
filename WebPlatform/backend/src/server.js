@@ -19,6 +19,8 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
 const newsRoutes = require('./routes/newsRoutes');
 const subscriptionRoutes = require('./routes/subscriptionRoutes');
+const billingRoutes = require('./routes/billingRoutes');
+const postgres = require('./config/postgres');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -96,11 +98,16 @@ app.use(limiter);
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 app.get('/api/health', (req, res) => {
+  const billing = postgres.status();
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
-    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    billingDatabase: {
+      enabled: billing.enabled,
+      connected: billing.connected
+    }
   });
 });
 
@@ -115,6 +122,7 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/news', newsRoutes);
 app.use('/api/subscription', subscriptionRoutes);
+app.use('/api/billing', billingRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
@@ -166,6 +174,36 @@ const initializeDatabase = async () => {
   }
 };
 
+/**
+ * Postgres is the detailed billing ledger, not a hard dependency: if Neon is
+ * unreachable the API still starts and payments still work (they are mirrored
+ * when the database comes back — POST /api/billing/sync repairs any gap).
+ */
+const initializeBillingDatabase = async () => {
+  if (!postgres.isEnabled()) {
+    console.warn('⚠️  Billing PostgreSQL disabled (DATABASE_URL missing) — payments stay in MongoDB only');
+    return;
+  }
+
+  try {
+    const health = await postgres.healthCheck();
+    if (!health.connected) {
+      console.error('❌ Billing PostgreSQL unreachable:', health.error?.message || 'unknown error');
+      return;
+    }
+
+    const { rows } = await postgres.query("SELECT to_regclass('billing.payments') AS payments");
+    if (!rows[0].payments) {
+      console.warn('⚠️  Billing schema missing — run "npm run db:migrate" against this database');
+      return;
+    }
+
+    console.log(`✅ Billing PostgreSQL connected (${health.database}, ${health.latencyMs} ms)`);
+  } catch (error) {
+    console.error('❌ Billing PostgreSQL init failed:', error.message);
+  }
+};
+
 // Setup cron job for weekly email updates
 const cron = require('node-cron');
 const { sendWeeklyUpdates } = require('./controllers/notificationController');
@@ -187,6 +225,7 @@ console.log('✅ Weekly email cron job scheduled');
 const startServer = async () => {
   await connectDB();
   await initializeDatabase();
+  await initializeBillingDatabase();
 
   // Initialize Google Earth Engine
   const geeService = require('./services/geeService');
@@ -212,5 +251,22 @@ const startServer = async () => {
 };
 
 startServer();
+
+/**
+ * Close the Postgres pool on shutdown so Neon does not keep a idle connection
+ * (and so restarts never exhaust the pooler's client limit).
+ */
+const shutdown = async (signal) => {
+  console.log(`\n${signal} received — closing connections…`);
+  await postgres.close().catch(() => {});
+  await mongoose.disconnect().catch(() => {});
+  process.exit(0);
+};
+
+['SIGINT', 'SIGTERM'].forEach((signal) => {
+  process.on(signal, () => {
+    shutdown(signal);
+  });
+});
 
 module.exports = app;
