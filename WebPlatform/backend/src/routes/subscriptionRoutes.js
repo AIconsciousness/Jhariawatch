@@ -461,6 +461,14 @@ const reconcilePendingCheckout = async (user) => {
     }
     if (link.status !== 'paid') return null;
 
+    // Same ownership rule as POST /verify: never settle a link that belongs to
+    // another account.
+    if (link.notes?.userId && String(link.notes.userId) !== String(user._id)) {
+      console.warn(`Pending checkout ${linkId} belongs to another account — ignored for user ${user._id}`);
+      reconcileChecks.set(linkId, Date.now() + 60 * 60 * 1000);
+      return null;
+    }
+
     const paymentId = link.payment_id || null;
     const meta = await paymentMeta(paymentId);
     const planId = PLANS[link.notes?.plan] && link.notes.plan !== 'free' ? link.notes.plan : 'pro';
