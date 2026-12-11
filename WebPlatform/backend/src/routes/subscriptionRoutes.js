@@ -431,6 +431,80 @@ const instrumentDetail = (payment) => ({
   error_reason: payment?.error_reason || null
 });
 
+// Last reconcile per payment link, so a polling page cannot hammer Razorpay.
+const reconcileChecks = new Map();
+
+/**
+ * Settles a payment whose browser never came back.
+ *
+ * A paid link can stay "pending" for a long time when the return redirect is
+ * broken, the buyer closes the tab, pays the QR from a phone, or the Razorpay
+ * webhook is not configured — the money is captured but the account still shows
+ * the free plan. While a checkout is pending, ask Razorpay whether that link was
+ * paid and run the same activation the webhook/verify path runs.
+ */
+const reconcilePendingCheckout = async (user) => {
+  const pending = user?.subscription ? user.subscription.toObject?.() || user.subscription : null;
+  const linkId = pending?.paymentLinkId || null;
+  if (!linkId || pending.status !== 'pending' || !isConfigured()) return null;
+
+  const lastCheck = reconcileChecks.get(linkId) || 0;
+  if (Date.now() - lastCheck < 10 * 1000) return null;
+  reconcileChecks.set(linkId, Date.now());
+
+  try {
+    const link = await razorpayRequest(`/payment_links/${linkId}`);
+    if (link.status === 'expired' || link.status === 'cancelled') {
+      // Dead link: stop polling it. A fresh checkout always creates a new one.
+      reconcileChecks.set(linkId, Date.now() + 60 * 60 * 1000);
+      return null;
+    }
+    if (link.status !== 'paid') return null;
+
+    const paymentId = link.payment_id || null;
+    const meta = await paymentMeta(paymentId);
+    const planId = PLANS[link.notes?.plan] && link.notes.plan !== 'free' ? link.notes.plan : 'pro';
+    const period = link.notes?.period === 'yearly' ? 'yearly' : 'monthly';
+
+    const result = await activateSubscription(user, {
+      plan: planId,
+      period,
+      paymentId,
+      paymentLinkId: link.id,
+      amountPaise: meta.amountPaise || link.amount_paid || link.amount,
+      method: meta.method,
+      paidAt: meta.paidAt
+    });
+
+    if (result.activated) {
+      const invoice = receiptPayload(user, result.payment);
+      await sendReceipt(user, invoice);
+      await mirrorPayment({
+        user,
+        payment: result.payment,
+        source: 'verify',
+        providerPayload: meta.raw || null,
+        methodDetail: meta.raw ? instrumentDetail(meta.raw) : null,
+        referenceId: meta.raw?.notes?.referenceId || null
+      });
+      await billingStore.markCheckoutSession({
+        linkId,
+        status: 'paid',
+        paidAt: result.payment.paidAt,
+        payload: meta.raw || null
+      });
+      console.log(
+        `Settled a paid-but-unclaimed checkout — user=${user._id} plan=${planId} link=${linkId} payment=${paymentId}`
+      );
+    }
+
+    return user;
+  } catch (error) {
+    console.warn('Pending checkout reconcile skipped:', error.message);
+    return null;
+  }
+};
+
 // GET /api/subscription/plans  — public price list
 router.get('/plans', (req, res) => {
   res.json({
@@ -450,7 +524,14 @@ router.get('/status', authMiddleware, async (req, res) => {
       });
     }
 
-    res.json({ success: true, data: { subscription: subscriptionPayload(user), configured: isConfigured() } });
+    // Self-heal: a paid link whose browser never came back is settled here, so
+    // "money taken, plan still pending" cannot survive a page reload.
+    const settledUser = await reconcilePendingCheckout(user);
+
+    res.json({
+      success: true,
+      data: { subscription: subscriptionPayload(settledUser || user), configured: isConfigured() }
+    });
   } catch (error) {
     console.error('Subscription status error:', error);
     res.status(500).json({
@@ -496,6 +577,33 @@ router.post('/checkout', authMiddleware, async (req, res) => {
     }
 
     const amountPaise = plan.price[period] * PAISE;
+    // Where Razorpay sends the buyer back after paying. It must be one absolute
+    // URL: a comma-separated / scheme-less FRONTEND_URL once produced a callback
+    // like "https://api.host,https://site/pro" which no browser can open, so the
+    // money was captured but the app never learned about the payment. The buyer's
+    // own Origin is the safest source — it *is* the app — with the configured
+    // FRONTEND_URL as the fallback. Refuse to create a link we cannot receive a
+    // return from.
+    const requestOrigin = (() => {
+      const trimmed = String(req.get('origin') || '').trim().replace(/\/+$/, '');
+      if (!billing.isAbsoluteHttpUrl(trimmed) || billing.isSelfOrigin(trimmed)) return null;
+      return trimmed;
+    })();
+    const callbackUrl = `${requestOrigin || billing.website}/pro?status=success`;
+    if (!billing.isAbsoluteHttpUrl(callbackUrl)) {
+      console.error('Checkout blocked: no usable callback URL. FRONTEND_URL =', process.env.FRONTEND_URL, '->', callbackUrl);
+      return res.status(503).json({
+        success: false,
+        error: {
+          code: 'PAYMENTS_MISCONFIGURED',
+          message: {
+            en: `Payments are temporarily unavailable. Please write to ${billing.seller().supportEmail} and we will send you a payment link.`,
+            hi: `भुगतान अभी उपलब्ध नहीं है। कृपया ${billing.seller().supportEmail} पर लिखें — हम सीधा पेमेंट लिंक भेज देंगे।`
+          }
+        }
+      });
+    }
+
     // Razorpay echoes reference_id back on the payment, so a receipt can always
     // be traced to the exact checkout attempt.
     const referenceId = `JW-${Date.now().toString(36).toUpperCase()}-${crypto
@@ -525,7 +633,7 @@ router.post('/checkout', authMiddleware, async (req, res) => {
           email: user.email,
           referenceId
         },
-        callback_url: `${billing.website}/pro?status=success`,
+        callback_url: callbackUrl,
         callback_method: 'get',
         expire_by: Math.floor(Date.now() / 1000) + 60 * 60
       })
@@ -554,7 +662,7 @@ router.post('/checkout', authMiddleware, async (req, res) => {
       description: `JhariaWatch ${plan.name.en} plan — ${period === 'yearly' ? '1 year' : '1 month'} (${
         billing.seller().legalName
       })`,
-      callbackUrl: `${billing.website}/pro?status=success`,
+      callbackUrl,
       notes: { userId: String(user._id), plan: planId, period, email: user.email, referenceId },
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
       ip: req.ip,

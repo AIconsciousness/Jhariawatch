@@ -5,9 +5,10 @@
  */
 
 const { sendEmail, emailTemplates } = require('./emailService');
+const billing = require('../config/billing');
 
 const OFFICIAL_FROM = process.env.EMAIL_FROM || 'jhariawatch@chakravega.com';
-const FRONTEND_URL = process.env.FRONTEND_URL || 'https://jhariawatch.chakravega.com';
+const FRONTEND_URL = billing.website;
 
 // =====================================================================
 // SEND FUNCTIONS

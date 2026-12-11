@@ -322,13 +322,19 @@ const Pricing = () => {
   }, [hi]);
 
   // Returning from Razorpay: callback_url = /pro?status=success&razorpay_payment_link_id=...
+  // If that redirect never lands (wrong host, closed tab, a payment made on the
+  // phone through the QR), the link id is still in localStorage — so an ordinary
+  // visit to /pro re-checks it once and activates the plan by itself.
   useEffect(() => {
     if (!user) return undefined;
     const params = new URLSearchParams(window.location.search);
     const razorpayLinkId = params.get('razorpay_payment_link_id') || '';
     const returned = params.get('status') || params.get('razorpay_payment_link_status') || '';
     const stored = localStorage.getItem(PENDING_LINK_KEY) || '';
-    const linkId = razorpayLinkId || (returned ? stored : '');
+    // No Razorpay params means this is a background re-check: stay quiet unless a
+    // payment really did go through.
+    const silent = !razorpayLinkId && !returned;
+    const linkId = razorpayLinkId || stored;
     if (!linkId || verifyAttempted.current === linkId) return undefined;
 
     verifyAttempted.current = linkId;
@@ -346,19 +352,26 @@ const Pricing = () => {
         const readable = typeof apiMessage === 'string' ? apiMessage : pick(apiMessage);
         if (code === 'PAYMENT_PENDING') {
           setPendingLink(linkId);
-          setNotice({
-            type: 'pending',
-            title: hi ? 'भुगतान अभी पूरा नहीं हुआ' : 'Payment is not completed yet',
-            message: hi
-              ? 'अगर आपने अभी भुगतान किया है तो एक मिनट बाद "भुगतान जाँचें" दबाएँ।'
-              : 'If you have just finished paying, wait a minute and press “Check payment status”.'
-          });
+          if (!silent) {
+            setNotice({
+              type: 'pending',
+              title: hi ? 'भुगतान अभी पूरा नहीं हुआ' : 'Payment is not completed yet',
+              message: hi
+                ? 'अगर आपने अभी भुगतान किया है तो एक मिनट बाद "भुगतान जाँचें" दबाएँ।'
+                : 'If you have just finished paying, wait a minute and press “Check payment status”.'
+            });
+          }
         } else if (code === 'PAYMENTS_NOT_CONFIGURED') {
-          setNotice({
-            type: 'info',
-            title: hi ? 'भुगतान सेवा सक्रिय हो रही है' : 'Online payments are being activated',
-            message: readable || supportFallback(hi)
-          });
+          if (!silent) {
+            setNotice({
+              type: 'info',
+              title: hi ? 'भुगतान सेवा सक्रिय हो रही है' : 'Online payments are being activated',
+              message: readable || supportFallback(hi)
+            });
+          }
+        } else if (silent) {
+          // Background re-check of an old attempt — never shout about it.
+          console.warn('Pending payment re-check failed:', code || error?.message);
         } else {
           setNotice({
             type: 'error',
@@ -369,7 +382,9 @@ const Pricing = () => {
       } finally {
         if (alive) {
           setVerifying(false);
-          window.history.replaceState({}, '', window.location.pathname);
+          // Keep the ?razorpay_… params in the URL only when we still have to show
+          // the buyer what happened; a silent check leaves the address bar alone.
+          if (!silent) window.history.replaceState({}, '', window.location.pathname);
         }
       }
     })();

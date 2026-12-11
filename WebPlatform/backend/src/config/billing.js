@@ -6,11 +6,94 @@
  */
 const crypto = require('crypto');
 
-const FRONTEND_URL = (
-  process.env.FRONTEND_URL ||
-  process.env.APP_DEEPLINK_BASE ||
-  'https://jhariawatch.chakravega.com'
-).replace(/\/+$/, '');
+/**
+ * Hosts (host:port) that belong to this API itself. A payment callback or an
+ * email link must never point at the API — nobody's app is served there.
+ */
+const SELF_HOST_SOURCES = [
+  process.env.RENDER_EXTERNAL_URL,
+  process.env.RENDER_EXTERNAL_HOSTNAME,
+  process.env.BACKEND_URL,
+  process.env.API_BASE_URL,
+  process.env.PUBLIC_API_URL
+];
+
+const selfHosts = () =>
+  SELF_HOST_SOURCES.map((raw) => {
+    const text = String(raw || '').trim();
+    if (!text) return null;
+    try {
+      return new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`).host;
+    } catch {
+      return null;
+    }
+  }).filter(Boolean);
+
+const isSelfOrigin = (value) => {
+  try {
+    return selfHosts().includes(new URL(String(value)).host);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Picks exactly ONE absolute origin for links that leave the API (payment-link
+ * callbacks, receipt links, email CTAs).
+ *
+ * FRONTEND_URL is easy to mis-set on a host dashboard: it may arrive as a
+ * comma-separated list ("https://api.example.com,https://www.example.com") or
+ * without a scheme. Used as-is, a callback becomes
+ * "https://api.example.com,https://www.example.com/pro?status=success", which the
+ * buyer's browser reads as host "api.example.com,https:" — it can never open,
+ * so money is captured but the app never hears about the payment. A list that
+ * mixes in the API host would at least "work" as a URL but land on a 404, so any
+ * candidate that is this API's own host is skipped when there is an alternative.
+ */
+const publicBaseUrl = (...sources) => {
+  const candidates = [];
+  for (const raw of sources) {
+    for (const part of String(raw || '').split(/[,\s;]+/)) {
+      const text = part.trim();
+      if (!text) continue;
+      const withScheme = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+      try {
+        const url = new URL(withScheme);
+        if (!url.hostname) continue;
+        const origin = `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
+        if (!candidates.includes(origin)) candidates.push(origin);
+      } catch {
+        /* not a URL — skip it */
+      }
+    }
+  }
+  if (!candidates.length) return null;
+  return candidates.find((origin) => !isSelfOrigin(origin)) || candidates[0];
+};
+
+const DEFAULT_FRONTEND_URL = 'https://jhariawatch.chakravega.com';
+
+const FRONTEND_URL =
+  publicBaseUrl(process.env.FRONTEND_URL, process.env.APP_DEEPLINK_BASE) || DEFAULT_FRONTEND_URL;
+
+const rawFrontendUrl = String(process.env.FRONTEND_URL || '');
+if (rawFrontendUrl && rawFrontendUrl.replace(/\/+$/, '') !== FRONTEND_URL) {
+  console.warn(
+    `[billing] FRONTEND_URL "${rawFrontendUrl}" is not a single absolute URL — using ${FRONTEND_URL} for payment callbacks and receipt links.`
+  );
+}
+
+/** True only for "https://host/path" with no spaces or commas — safe to hand to Razorpay. */
+const isAbsoluteHttpUrl = (value) => {
+  const text = String(value || '');
+  if (!/^https?:\/\//i.test(text) || /[,\s]/.test(text)) return false;
+  try {
+    const url = new URL(text);
+    return Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+};
 
 const seller = () => ({
   brand: 'JhariaWatch',
@@ -43,6 +126,9 @@ const isValidReceiptToken = (invoiceNo, token) => {
 
 module.exports = {
   website: FRONTEND_URL,
+  frontendUrl: FRONTEND_URL,
+  isAbsoluteHttpUrl,
+  isSelfOrigin,
   currency: 'INR',
   taxNote: process.env.BILLING_TAX_NOTE || 'Amount is inclusive of all applicable taxes.',
   seller,

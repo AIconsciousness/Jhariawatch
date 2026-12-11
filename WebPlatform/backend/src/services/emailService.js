@@ -1,9 +1,12 @@
 const { Resend } = require('resend');
 const nodemailer = require('nodemailer');
+const billing = require('../config/billing');
 
 // Constants
 const OFFICIAL_FROM = process.env.EMAIL_FROM || 'jhariawatch@chakravega.com';
-const FRONTEND_URL = process.env.FRONTEND_URL || 'https://jhariawatch.chakravega.com';
+// Sanitised single origin (see config/billing.js) — a comma-separated or
+// scheme-less FRONTEND_URL used to ship dead links inside customer emails.
+const FRONTEND_URL = billing.website;
 
 /**
  * Gets ALL available email providers based on environment variables.
@@ -524,7 +527,7 @@ const emailTemplates = {
             <p>${report.review.adminNotes}</p>
           ` : ''}
         </div>
-        <a href="${process.env.CORS_ORIGIN || 'https://jhariyawatch.onrender.com'}/dashboard/reports/${report.reportId}"
+        <a href="${FRONTEND_URL}/dashboard/reports/${report.reportId}"
            style="background: #dc2626; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
           ${user.preferredLanguage === 'hi' ? 'रिपोर्ट देखें' : 'View Report'}
         </a>
