@@ -17,8 +17,8 @@ const SiteFooter = () => {
   return (
     <footer className="bg-gray-900 text-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid gap-10 md:grid-cols-5">
-          <div className="md:col-span-2">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-9 md:gap-10 md:grid-cols-5">
+          <div className="col-span-2 md:col-span-2">
             <div className="flex items-center gap-2 mb-3">
               <img src="/logo.png" alt={BUSINESS.brand} className="w-10 h-10 rounded-lg" />
               <span className="text-xl font-bold">{BUSINESS.brand}</span>
@@ -53,7 +53,7 @@ const SiteFooter = () => {
             </ul>
           </div>
 
-          <div>
+          <div className="col-span-2 md:col-span-1">
             <h4 className="font-bold mb-4">{hi ? 'संपर्क' : 'Contact'}</h4>
             <ul className="space-y-3 text-sm text-gray-400">
               {allEmails().map((email, index) => (

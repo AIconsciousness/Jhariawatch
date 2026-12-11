@@ -5,12 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import LanguageToggle from './LanguageToggle';
 import DarkModeToggle from './DarkModeToggle';
 import { BUSINESS } from '../config/business';
-import {
-  SketchArrowRight,
-  SketchClose,
-  SketchMenu,
-  SketchUser
-} from './SketchIcons';
+import { SketchClose, SketchMenu, SketchUser } from './SketchIcons';
 
 /**
  * Lightweight public header for the commercial pages (/pricing, /pro,
@@ -87,7 +82,6 @@ const PublicHeader = () => {
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
             >
               {user ? (hi ? 'मेरा प्लान' : 'My plan') : (hi ? 'मुफ़्त शुरू करें' : 'Start free')}
-              <SketchArrowRight className="h-4 w-4" />
             </Link>
           </div>
 

@@ -13,8 +13,10 @@ export const BUSINESS = {
   brand: 'JhariaWatch',
   legalName: 'CHAKRAVEGA TECHNOLOGIES PRIVATE LIMITED',
   productType: 'Software as a Service (SaaS)',
+  // One calm sentence. The long compliance paragraph lives on
+  // /refund-policy and /terms-of-service, not in every footer.
   productSummary:
-    'JhariaWatch is a subscription software platform for coal-field land subsidence monitoring (web dashboard + Android app). Subscriptions are digital services — no physical goods are sold or shipped.',
+    'JhariaWatch reads the Jharia coalfield from orbit and tells you, in plain Hindi and English, where the ground is moving.',
   website: 'https://jhariawatch.chakravega.com',
   androidApp: 'JhariaWatch for Android (v1.3.0)',
 

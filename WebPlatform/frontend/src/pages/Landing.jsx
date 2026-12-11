@@ -21,7 +21,6 @@ import {
   SketchPeople,
   SketchPhone,
   SketchPin,
-  SketchRadio,
   SketchRefresh,
   SketchSatellite,
   SketchShield,
@@ -33,6 +32,7 @@ import AnimatedCounter from '../components/AnimatedCounter';
 import PWAInstallPrompt from '../components/PWAInstallPrompt';
 import Reveal from '../components/Reveal';
 import HeroAtmosphere from '../components/HeroAtmosphere';
+import SubsidenceSketch from '../components/SubsidenceSketch';
 import SpotlightCard from '../components/SpotlightCard';
 import NewsCard, { NewsSkeleton } from '../components/NewsCard';
 import { BUSINESS, allEmails, allPhones, supportMailto, telHref } from '../config/business';
@@ -85,6 +85,55 @@ const FEATURES = [
     icon: SketchLanguage,
     en: ['Hindi and English', 'The whole product — map labels, alerts, safety steps — in both languages.'],
     hi: ['हिंदी और अंग्रेज़ी', 'पूरा ऐप — नक्शा, चेतावनी, सुरक्षा कदम — दोनों भाषाओं में।']
+  }
+];
+
+// The four-step story under the sketch. Plain language on purpose: if a line
+// needs a glossary it belongs in the technical detail cards further down.
+const SKETCH_STEPS = [
+  {
+    n: '01',
+    en: [
+      'A pass from the sky',
+      "Every six days ESA's Sentinel-1 crosses over Jharia and sends radar pulses down to the ground. Cloud, night or haze — it does not matter."
+    ],
+    hi: [
+      'आसमान से एक नाप',
+      'हर छह दिन में ESA का Sentinel-1 झरिया के ऊपर से गुज़रता है और ज़मीन पर रडार की किरणें भेजता है। बादल हो, रात हो या धुंध — फ़र्क नहीं पड़ता।'
+    ]
+  },
+  {
+    n: '02',
+    en: [
+      'How strongly it comes back',
+      'The part that bounces back is measured. Rough or smooth, wet or dry — every patch of ground returns its own signature.'
+    ],
+    hi: [
+      'लौटकर आई किरण की ताकत',
+      'जो हिस्सा वापस लौटता है, उसकी ताकत नापी जाती है। खुरदरी या चिकनी, गीली या सूखी — ज़मीन का हर टुकड़ा अपना अलग निशान लौटाता है।'
+    ]
+  },
+  {
+    n: '03',
+    en: [
+      'Compared with the last visit',
+      'Each 10-metre pixel is lined up against 32+ earlier looks at the same spot. Where the ground sank, the signal drifted steadily in one direction.'
+    ],
+    hi: [
+      'पिछली बार से तुलना',
+      'हर 10 मीटर के पिक्सेल को उसी जगह की 32 से ज़्यादा पुरानी नापों से मिलाया जाता है। जहाँ ज़मीन धंसी, वहाँ संकेत लगातार एक ही दिशा में खिसका।'
+    ]
+  },
+  {
+    n: '04',
+    en: [
+      'A number you can act on',
+      'That drift becomes a rate in mm/year for every zone — and from that rate, the colour-coded risk map you see in the app.'
+    ],
+    hi: [
+      'एक संख्या, जिस पर काम हो सके',
+      'इस खिसकाव से हर ज़ोन की धंसाव दर mm/वर्ष में निकलती है — और उसी दर से वह जोखिम नक्शा बनता है जो आपको ऐप में रंगों में दिखता है।'
+    ]
   }
 ];
 
@@ -165,40 +214,115 @@ const Landing = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Hero "headlamp": pointer position is written to the section as two custom
-  // properties, so the strata reveal and the card parallax follow the cursor
-  // without a single React render. Skipped for touch screens and for visitors
-  // who asked their OS for less motion.
+  // Hero "headlamp": the coordinates are written to the section as two custom
+  // properties, so the strata reveal and the card parallax move without a
+  // single React render.
+  //
+  //  - mouse / trackpad: the lamp follows the cursor (the nice part)
+  //  - touch screens: there is no cursor, so the lamp drifts along a slow path
+  //    of its own and a thumb takes it over while a finger is on the hero
+  //  - prefers-reduced-motion: nothing moves at all
   useEffect(() => {
     const node = heroRef.current;
     if (!node || typeof window === 'undefined') return undefined;
 
-    const reduce =
-      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const finePointer =
-      window.matchMedia && window.matchMedia('(pointer: fine)').matches;
-    if (reduce || !finePointer) return undefined;
+    const prefers = (query) =>
+      window.matchMedia ? window.matchMedia(query).matches : false;
+
+    if (prefers('(prefers-reduced-motion: reduce)')) return undefined;
 
     let frame = 0;
     let nextX = 0.62;
     let nextY = 0.34;
 
-    const onPointerMove = (event) => {
-      const rect = node.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      nextX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-      nextY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        node.style.setProperty('--jw-px', nextX.toFixed(4));
-        node.style.setProperty('--jw-py', nextY.toFixed(4));
-      });
+    const write = () => {
+      frame = 0;
+      node.style.setProperty('--jw-px', nextX.toFixed(4));
+      node.style.setProperty('--jw-py', nextY.toFixed(4));
     };
 
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(write);
+    };
+
+    if (prefers('(pointer: fine)')) {
+      const onPointerMove = (event) => {
+        const rect = node.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        nextX = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+        nextY = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+        schedule();
+      };
+
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      return () => {
+        window.removeEventListener('pointermove', onPointerMove);
+        if (frame) cancelAnimationFrame(frame);
+      };
+    }
+
+    let visible = true;
+    let hasTouch = false;
+    let lastTouch = 0;
+    let lastPaint = 0;
+    let touchX = 0.62;
+    let touchY = 0.34;
+
+    const onTouch = (event) => {
+      const touch =
+        (event.touches && event.touches[0]) ||
+        (event.changedTouches && event.changedTouches[0]);
+      if (!touch) return;
+      const rect = node.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      touchX = Math.min(1, Math.max(0, (touch.clientX - rect.left) / rect.width));
+      touchY = Math.min(1, Math.max(0, (touch.clientY - rect.top) / rect.height));
+      hasTouch = true;
+      lastTouch = Date.now();
+    };
+
+    // A slightly damped loop: the lamp wanders, the thumb interrupts, then it
+    // picks the wandering back up. Throttled to ~25fps to stay kind to phones.
+    const tick = (time) => {
+      frame = requestAnimationFrame(tick);
+      if (!visible || time - lastPaint < 40) return;
+      lastPaint = time;
+
+      if (hasTouch && Date.now() - lastTouch < 2400) {
+        nextX = touchX;
+        nextY = touchY;
+      } else {
+        const seconds = time / 1000;
+        nextX = 0.5 + 0.28 * Math.sin(seconds * 0.22);
+        nextY = 0.42 + 0.16 * Math.sin(seconds * 0.16 + 1.2);
+      }
+
+      node.style.setProperty('--jw-px', nextX.toFixed(4));
+      node.style.setProperty('--jw-py', nextY.toFixed(4));
+    };
+
+    node.addEventListener('touchstart', onTouch, { passive: true });
+    node.addEventListener('touchmove', onTouch, { passive: true });
+
+    let observer;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            visible = entry.isIntersecting;
+          });
+        },
+        { threshold: 0 }
+      );
+      observer.observe(node);
+    }
+
+    frame = requestAnimationFrame(tick);
+
     return () => {
-      window.removeEventListener('pointermove', onPointerMove);
+      node.removeEventListener('touchstart', onTouch);
+      node.removeEventListener('touchmove', onTouch);
+      if (observer) observer.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
@@ -286,7 +410,6 @@ const Landing = () => {
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
             >
               {hi ? 'मुफ़्त खाता' : 'Get started'}
-              <SketchArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
@@ -375,14 +498,16 @@ const Landing = () => {
 
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:px-8">
           <div>
-            <span className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300 backdrop-blur">
-              <span className="jw-pulse-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              {hi ? 'सेंटिनल-1 · लाइव निगरानी' : 'Sentinel-1 · live monitoring'}
+            <span className="jw-stamp-hand text-emerald-300/90">
+              <SketchSatellite className="h-4 w-4 -rotate-6" />
+              <span className="jw-hand text-[13px] leading-none">
+                {hi ? 'हर छह दिन, झरिया की नई नाप' : 'Jharia, re-measured every six days'}
+              </span>
             </span>
 
             <h1 className="mt-6 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
               {hi ? 'ज़मीन धंसने से पहले ' : 'Know the ground '}
-              <span className="bg-gradient-to-br from-emerald-200 via-emerald-300 to-teal-400 bg-clip-text text-transparent">
+              <span className="jw-hand bg-gradient-to-br from-emerald-200 via-emerald-300 to-teal-400 bg-clip-text text-[1.08em] text-transparent">
                 {hi ? 'जानिए' : 'before it moves'}
               </span>
             </h1>
@@ -424,20 +549,20 @@ const Landing = () => {
           </div>
 
           <div className="relative jw-parallax">
-            <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-emerald-500/25 via-transparent to-sky-500/25 blur-2xl" />
-            <div className="relative rounded-3xl border border-white/10 bg-white/[0.045] p-5 shadow-2xl backdrop-blur-xl sm:p-6">
-              <div className="flex items-center justify-between gap-3">
+            <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-emerald-500/20 via-transparent to-amber-400/15 blur-2xl" />
+            <div className="jw-fieldcard jw-taped relative rounded-3xl border border-white/12 bg-[#0a0e16]/85 p-5 shadow-2xl backdrop-blur-xl sm:p-6">
+              <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                    {hi ? 'कोयला क्षेत्र स्थिति' : 'Coalfield snapshot'}
+                  <p className="jw-hand text-[15px] leading-tight text-slate-200">
+                    {hi ? 'आज ज़मीन क्या कह रही है' : 'What the ground says today'}
                   </p>
-                  <p className="mt-1 font-mono text-[11px] text-slate-500">
-                    RiskZone API · {hi ? 'लाइव' : 'live'}
+                  <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-slate-500">
+                    {hi ? 'झरिया · हाल की नाप' : 'Jharia · latest reading'}
                   </p>
                 </div>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                  <SketchRadio className="h-3.5 w-3.5" />
-                  {hi ? 'सक्रिय' : 'active'}
+                <span className="jw-stamp-hand flex-shrink-0 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300/90">
+                  <SketchCheck className="h-3.5 w-3.5" />
+                  {hi ? 'ताज़ा' : 'fresh'}
                 </span>
               </div>
 
@@ -818,16 +943,56 @@ const Landing = () => {
         <div className="jw-blob pointer-events-none absolute -right-24 top-10 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
         <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <Reveal>
-            <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-stone-500">
-              {hi ? 'उपग्रह विश्लेषण पद्धति' : 'Satellite monitoring methodology'}
+            <p className="jw-hand text-[15px] text-emerald-300/80">
+              {hi ? 'कैसे नापते हैं' : 'How we measure'}
             </p>
-            <h2 className="mt-3 text-3xl font-bold leading-tight text-white sm:text-4xl">
-              {hi ? 'जमीन की हलचल हम कैसे मापते हैं' : 'How ground subsidence is measured'}
+            <h2 className="mt-2 text-3xl font-bold leading-tight text-white sm:text-4xl">
+              {hi
+                ? 'ज़मीन धंस रही है — पता कैसे चलता है?'
+                : 'The ground is sinking. How would anyone know?'}
             </h2>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-stone-400 sm:text-base">
               {hi
-                ? 'JhariaWatch, ESA के Sentinel-1 SAR सैटेलाइट से डेटा Google Earth Engine पर प्रोसेस करता है। नीचे मौजूदा पद्धति और प्रस्तावित सटीकता-अपग्रेड का स्पष्ट विवरण है।'
-                : "JhariaWatch processes radar data from ESA's Sentinel-1 satellite on Google Earth Engine. Below is a transparent account of the current methodology and the planned precision upgrade."}
+                ? 'पहले स्केच, फिर शब्द। चार कदमों में पूरी कहानी — और नीचे तकनीकी ब्यौरा उनके लिए जो गहराई तक जाना चाहें।'
+                : 'Sketch first, words after. The whole story in four steps — with the full technical detail kept further down for anyone who wants to go deeper.'}
+            </p>
+          </Reveal>
+
+          <Reveal delay={60} className="mt-10">
+            <SubsidenceSketch language={language} />
+          </Reveal>
+
+          <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            {SKETCH_STEPS.map((step, index) => {
+              const copy = hi ? step.hi : step.en;
+              return (
+                <Reveal key={step.n} delay={index * 70}>
+                  <div className="flex h-full gap-4 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:p-5">
+                    <span className="jw-hand mt-0.5 text-2xl leading-none text-emerald-300/70">
+                      {step.n}
+                    </span>
+                    <div>
+                      <h3 className="jw-hand text-[17px] leading-snug text-white">{copy[0]}</h3>
+                      <p className="mt-1.5 text-[13px] leading-relaxed text-stone-400">{copy[1]}</p>
+                    </div>
+                  </div>
+                </Reveal>
+              );
+            })}
+          </div>
+
+          <Reveal delay={60} className="mt-14">
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-white/10" />
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-stone-600">
+                {hi ? 'तकनीकी विवरण' : 'Technical detail'}
+              </p>
+              <span className="h-px flex-1 bg-white/10" />
+            </div>
+            <p className="mx-auto mt-3 max-w-xl text-center text-xs leading-relaxed text-stone-500">
+              {hi
+                ? 'जो गहराई तक जाना चाहें उनके लिए — वही बात, बिना लाग-लपेट।'
+                : 'For anyone who wants the unfiltered version — the same story, none of the simplifications.'}
             </p>
           </Reveal>
 
@@ -929,7 +1094,7 @@ const Landing = () => {
                 </p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+                <table className="w-full min-w-[540px] text-xs">
                   <thead>
                     <tr className="border-b border-white/10">
                       <th className="w-1/3 px-6 py-3 text-left font-mono text-[10px] uppercase tracking-wider text-stone-600">
@@ -1168,8 +1333,8 @@ const Landing = () => {
 
       <footer className="bg-[#070b16] py-14 text-slate-400">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-9 sm:gap-10 lg:grid-cols-6">
+            <div className="col-span-2 lg:col-span-2">
               <div className="flex items-center gap-3">
                 <img src="/logo.png" alt={BUSINESS.brand} className="h-11 w-11 rounded-xl ring-1 ring-white/15" />
                 <span className="text-xl font-bold text-white">{BUSINESS.brand}</span>
@@ -1217,7 +1382,7 @@ const Landing = () => {
               </ul>
             </div>
 
-            <div>
+            <div className="col-span-2 lg:col-span-1">
               <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
                 {hi ? 'संपर्क' : 'Contact'}
               </h4>
