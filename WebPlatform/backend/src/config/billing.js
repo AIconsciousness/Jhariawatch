@@ -68,7 +68,20 @@ const publicBaseUrl = (...sources) => {
     }
   }
   if (!candidates.length) return null;
-  return candidates.find((origin) => !isSelfOrigin(origin)) || candidates[0];
+
+  // Preference order: a real public domain first, then another Render service,
+  // and only as a last resort this API itself (which serves no app).
+  const rank = (origin) => {
+    if (isSelfOrigin(origin)) return 3;
+    try {
+      if (/\.onrender\.com$/i.test(new URL(origin).hostname)) return 1;
+    } catch {
+      /* unreachable — it was validated above */
+    }
+    return 0;
+  };
+
+  return [...candidates].sort((a, b) => rank(a) - rank(b))[0];
 };
 
 const DEFAULT_FRONTEND_URL = 'https://jhariawatch.chakravega.com';
