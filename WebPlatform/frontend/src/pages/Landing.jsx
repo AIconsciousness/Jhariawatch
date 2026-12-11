@@ -24,7 +24,8 @@ import {
   SketchRadio,
   SketchRefresh,
   SketchSatellite,
-  SketchShield
+  SketchShield,
+  SketchUser
 } from '../components/SketchIcons';
 import LanguageToggle from '../components/LanguageToggle';
 import DarkModeToggle from '../components/DarkModeToggle';
@@ -262,20 +263,30 @@ const Landing = () => {
             </Link>
           </nav>
 
-          <div className="hidden items-center gap-3 lg:flex">
+          <div className="hidden items-center gap-2.5 lg:flex">
             <LanguageToggle className={scrolled ? 'text-slate-500 dark:text-gray-400' : 'text-slate-300'} />
             <DarkModeToggle />
+            <span
+              aria-hidden="true"
+              className={`mx-1 h-6 w-px ${scrolled ? 'bg-slate-300/80 dark:bg-gray-700' : 'bg-white/20'}`}
+            />
             <Link
               to="/login"
-              className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${quietTone}`}
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${
+                scrolled
+                  ? 'border-slate-300 text-slate-700 hover:-translate-y-px hover:border-slate-400 hover:bg-white hover:shadow-[2px_2px_0_rgba(15,23,42,0.06)] dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800'
+                  : 'border-white/25 bg-white/5 text-white backdrop-blur-sm hover:-translate-y-px hover:border-white/45 hover:bg-white/10'
+              }`}
             >
+              <SketchUser className="h-4 w-4" />
               {hi ? 'लॉगिन' : 'Login'}
             </Link>
             <Link
               to="/register"
-              className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-px hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
             >
               {hi ? 'मुफ़्त खाता' : 'Get started'}
+              <SketchArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
@@ -327,8 +338,9 @@ const Landing = () => {
               <Link
                 to="/login"
                 onClick={() => setMenuOpen(false)}
-                className="ml-auto rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-gray-700 dark:text-gray-300"
+                className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-gray-700 dark:text-gray-300"
               >
+                <SketchUser className="h-4 w-4" />
                 {hi ? 'लॉगिन' : 'Login'}
               </Link>
               <Link

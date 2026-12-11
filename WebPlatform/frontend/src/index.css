@@ -415,10 +415,103 @@ input:-webkit-autofill:focus {
     animation: none !important;
   }
   .jw-pencil-underline::after,
+  .jw-note,
   .jw-parallax {
     transition: none !important;
   }
   .jw-parallax { transform: none; }
+}
+
+/* --- Interior pages: paper, notes, stamps, form fields ---------------- */
+/* Light grid-paper wash behind /pricing, /contact and the auth screens. */
+.jw-paper-grid {
+  background-image:
+    linear-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+.dark .jw-paper-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+}
+
+/* A note taped into the notebook: hairline border, hard offset shadow. */
+.jw-note {
+  background-color: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 14px;
+  box-shadow: 3px 3px 0 rgba(15, 23, 42, 0.05);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease, border-color 320ms ease;
+}
+
+.dark .jw-note {
+  background-color: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.jw-note-hover:hover {
+  transform: translate(-1px, -1px);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: 5px 5px 0 rgba(16, 185, 129, 0.16);
+}
+
+/* Highlighted note — used for the recommended pricing plan. */
+.jw-note-accent {
+  border-color: rgba(5, 150, 105, 0.5);
+  box-shadow: 5px 5px 0 rgba(16, 185, 129, 0.18);
+}
+
+.dark .jw-note-accent {
+  border-color: rgba(52, 211, 153, 0.4);
+  box-shadow: 5px 5px 0 rgba(16, 185, 129, 0.12);
+}
+
+/* Rubber-stamp eyebrow label. */
+.jw-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px dashed currentColor;
+  border-radius: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transform: rotate(-1.2deg);
+}
+
+/* Paper form field used by /login and /register. */
+.jw-input {
+  width: 100%;
+  border-radius: 0.8rem;
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  padding: 0.75rem 1rem;
+  font-size: 0.9rem;
+  color: #0f172a;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.jw-input::placeholder { color: #94a3b8; }
+.jw-input:focus {
+  outline: none;
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+.dark .jw-input {
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+}
+.dark .jw-input::placeholder { color: #64748b; }
+.dark .jw-input:focus {
+  border-color: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18);
 }
 
 /* Printable invoice / receipt (/receipt/:invoiceNo) */

@@ -8,6 +8,20 @@ import { firebaseConfig, isFirebaseConfigured } from './config/firebase';
 import './i18n';
 import './index.css';
 
+// Apply the saved theme before the first paint. index.html ships with the
+// `dark` class so the app never flashes a light frame, and the toggle writes
+// its choice to localStorage - mirroring it here keeps every public page
+// (pricing, contact, news, refund policy) in sync with the landing page.
+try {
+  if (localStorage.getItem('darkMode') === 'false') {
+    document.documentElement.classList.remove('dark');
+  } else {
+    document.documentElement.classList.add('dark');
+  }
+} catch (error) {
+  // Storage can be blocked (private mode / strict settings) - keep the default.
+}
+
 // Register Service Worker for PWA and FCM
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {

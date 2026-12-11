@@ -3,8 +3,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { Eye, EyeOff, AlertTriangle, ChevronRight, ChevronLeft, Mail, Phone, Lock, MapPin } from 'lucide-react';
-import LanguageToggle from '../components/LanguageToggle';
+import AuthShell from '../components/AuthShell';
+import {
+  SketchArrowLeft,
+  SketchArrowRight,
+  SketchEye,
+  SketchEyeOff,
+  SketchHazard,
+  SketchLock,
+  SketchMail,
+  SketchPhone,
+  SketchPin,
+  SketchUser
+} from '../components/SketchIcons';
 import { isFirebaseConfigured } from '../config/firebase';
 
 const Register = () => {
@@ -12,7 +23,8 @@ const Register = () => {
   const { language } = useLanguage();
   const { register, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
-  
+  const hi = language === 'hi';
+
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     name: '',
@@ -59,23 +71,23 @@ const Register = () => {
 
   const validateStep1 = () => {
     if (!formData.name.trim()) {
-      setError(language === 'hi' ? 'कृपया अपना नाम दर्ज करें' : 'Please enter your name');
+      setError(hi ? 'कृपया अपना नाम दर्ज करें' : 'Please enter your name');
       return false;
     }
     if (!formData.email.trim()) {
-      setError(language === 'hi' ? 'कृपया अपना ईमेल दर्ज करें' : 'Please enter your email');
+      setError(hi ? 'कृपया अपना ईमेल दर्ज करें' : 'Please enter your email');
       return false;
     }
     if (!formData.phone.trim()) {
-      setError(language === 'hi' ? 'कृपया अपना फोन नंबर दर्ज करें' : 'Please enter your phone number');
+      setError(hi ? 'कृपया अपना फोन नंबर दर्ज करें' : 'Please enter your phone number');
       return false;
     }
     if (formData.password.length < 6) {
-      setError(language === 'hi' ? 'पासवर्ड कम से कम 6 अक्षर का होना चाहिए' : 'Password must be at least 6 characters');
+      setError(hi ? 'पासवर्ड कम से कम 6 अक्षर का होना चाहिए' : 'Password must be at least 6 characters');
       return false;
     }
     if (formData.password !== formData.confirmPassword) {
-      setError(language === 'hi' ? 'पासवर्ड मेल नहीं खाते' : 'Passwords do not match');
+      setError(hi ? 'पासवर्ड मेल नहीं खाते' : 'Passwords do not match');
       return false;
     }
     return true;
@@ -83,11 +95,11 @@ const Register = () => {
 
   const validateStep2 = () => {
     if (!formData.addressDetails.area) {
-      setError(language === 'hi' ? 'कृपया क्षेत्र चुनें' : 'Please select an area');
+      setError(hi ? 'कृपया क्षेत्र चुनें' : 'Please select an area');
       return false;
     }
     if (!formData.addressDetails.street.trim()) {
-      setError(language === 'hi' ? 'कृपया सड़क का नाम दर्ज करें' : 'Please enter street name');
+      setError(hi ? 'कृपया सड़क का नाम दर्ज करें' : 'Please enter street name');
       return false;
     }
     return true;
@@ -123,7 +135,7 @@ const Register = () => {
       preferredLanguage: language,
       addressDetails: formData.addressDetails
     });
-    
+
     if (result.success) {
       navigate('/dashboard');
     } else {
@@ -143,7 +155,7 @@ const Register = () => {
       }
       setError(errorMessage);
     }
-    
+
     setLoading(false);
   };
 
@@ -158,332 +170,344 @@ const Register = () => {
         setError(result.error?.message || 'Google sign in failed');
       }
     } catch (err) {
-      setError(language === 'hi' ? 'Google साइन इन विफल' : 'Google sign in failed');
+      setError(hi ? 'Google साइन इन विफल' : 'Google sign in failed');
     } finally {
       setLoading(false);
     }
   };
 
+  const stepTone = (value) =>
+    step >= value
+      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+      : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-gray-500';
+
+  const labelClass =
+    'flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-gray-400';
+
   return (
-    <div className="min-h-screen relative flex flex-col overflow-hidden">
-      {/* Background Image with Parallax Effect */}
-      <div
-        className="absolute inset-0 bg-cover bg-center transform scale-110 animate-subtle-zoom"
-        style={{
-          backgroundImage: 'url(/images/mining.jpg)',
-          filter: 'brightness(0.9) contrast(1.1) saturate(1.2)'
-        }}
-      />
-      {/* Animated Gradient Overlay */}
-      <div className="absolute inset-0 bg-gradient-to-br from-orange-900/60 via-red-900/50 to-orange-800/60 animate-gradient-shift" />
+    <AuthShell>
+      <div className="jw-note p-6 sm:p-7">
+        <span className="jw-stamp text-emerald-700 dark:text-emerald-400">
+          <SketchPin className="h-3.5 w-3.5" />
+          {hi ? 'नया खाता · मुफ़्त' : 'New account · free'}
+        </span>
 
-      {/* Floating Particles Effect */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute w-96 h-96 bg-orange-500/10 rounded-full blur-3xl -top-48 -right-48 animate-float-slow"></div>
-        <div className="absolute w-96 h-96 bg-red-500/10 rounded-full blur-3xl -bottom-48 -left-48 animate-float-slower"></div>
-      </div>
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          {step === 1
+            ? (hi ? 'अपना खाता बनाएं' : 'Create your account')
+            : (hi ? 'आप कहाँ रहते हैं?' : 'Where do you live?')}
+        </h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-gray-400">
+          {step === 1
+            ? (hi
+              ? 'झरिया ज़ोन का जोखिम, अलर्ट और रिपोर्ट देखने के लिए मुफ़्त खाता बनाएं — कार्ड की ज़रूरत नहीं।'
+              : 'Create a free account to see your Jharia zone risk, alerts and reports — no card required.')
+            : (hi
+              ? 'इससे हम आपके सबसे नज़दीकी ज़ोन का जोखिम और अलर्ट भेज पाते हैं।'
+              : 'This lets us show the risk for the zone closest to you and send the right alerts.')}
+        </p>
 
-      {/* Content */}
-      <div className="relative z-10">
-        <div className="absolute top-4 right-4">
-          <LanguageToggle className="text-white" />
+        {/* pencil progress */}
+        <div className="mt-5 flex items-center gap-3">
+          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${stepTone(1)}`}>1</span>
+          <span className={`h-px flex-1 transition-colors ${step >= 2 ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-gray-700'}`} />
+          <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${stepTone(2)}`}>2</span>
         </div>
 
-        <div className="min-h-screen flex flex-col justify-center px-6 py-8">
-          <div className="text-center mb-6">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-white/10 backdrop-blur-sm rounded-full mb-3">
-              <img src="/logo.png" alt="JhariaWatch" className="w-14 h-14 rounded-full" />
-            </div>
-            <h1 className="text-2xl font-bold text-white">{t('app.name')}</h1>
+        {error && (
+          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900/60 dark:bg-red-950/40">
+            <SketchHazard className="mt-0.5 h-4 w-4 flex-shrink-0 text-red-500" />
+            <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
           </div>
+        )}
 
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl p-6 max-w-md mx-auto w-full">
-            {/* Progress Indicator */}
-            <div className="flex items-center justify-center mb-6">
-              <div className="flex items-center gap-2">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${
-                  step >= 1 ? 'bg-primary text-white' : 'bg-gray-200 text-gray-500'
-                }`}>
-                  1
-                </div>
-                <div className={`w-16 h-1 ${step >= 2 ? 'bg-primary' : 'bg-gray-200'}`}></div>
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm ${
-                  step >= 2 ? 'bg-primary text-white' : 'bg-gray-200 text-gray-500'
-                }`}>
-                  2
-                </div>
+        {/* Step 1: Basic information */}
+        {step === 1 && (
+          <form onSubmit={(e) => { e.preventDefault(); handleNext(); }} className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="reg-name" className={labelClass}>
+                <SketchUser className="h-4 w-4" />
+                {t('auth.name')}
+              </label>
+              <input
+                id="reg-name"
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                className="jw-input mt-2"
+                placeholder={hi ? 'आपका नाम' : 'Your name'}
+                autoComplete="name"
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="reg-email" className={labelClass}>
+                <SketchMail className="h-4 w-4" />
+                {t('auth.email')}
+              </label>
+              <input
+                id="reg-email"
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                className="jw-input mt-2"
+                placeholder="example@email.com"
+                autoComplete="email"
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="reg-phone" className={labelClass}>
+                <SketchPhone className="h-4 w-4" />
+                {t('auth.phone')} <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="reg-phone"
+                type="tel"
+                name="phone"
+                value={formData.phone}
+                onChange={handleChange}
+                className="jw-input mt-2"
+                placeholder="+91 9876543210"
+                autoComplete="tel"
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="reg-password" className={labelClass}>
+                <SketchLock className="h-4 w-4" />
+                {t('auth.password')}
+              </label>
+              <div className="relative mt-2">
+                <input
+                  id="reg-password"
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="jw-input pr-12"
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+                >
+                  {showPassword ? <SketchEyeOff className="h-5 w-5" /> : <SketchEye className="h-5 w-5" />}
+                </button>
               </div>
             </div>
 
-            <h2 className="text-2xl font-bold text-gray-800 mb-2 text-center">
-              {step === 1 
-                ? (language === 'hi' ? 'बुनियादी जानकारी' : 'Basic Information')
-                : (language === 'hi' ? 'पता विवरण' : 'Address Details')
-              }
-            </h2>
-            <p className="text-sm text-gray-500 text-center mb-6">
-              {step === 1 
-                ? (language === 'hi' ? 'चरण 1/2' : 'Step 1/2')
-                : (language === 'hi' ? 'चरण 2/2' : 'Step 2/2')
-              }
-            </p>
+            <div>
+              <label htmlFor="reg-confirm" className={labelClass}>
+                <SketchLock className="h-4 w-4" />
+                {t('auth.confirmPassword')}
+              </label>
+              <input
+                id="reg-confirm"
+                type="password"
+                name="confirmPassword"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                className="jw-input mt-2"
+                placeholder="••••••••"
+                autoComplete="new-password"
+                required
+              />
+            </div>
 
-            {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4 flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0" />
-                <p className="text-red-600 text-sm">{error}</p>
+            <button
+              type="submit"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
+            >
+              {hi ? 'आगे बढ़ें' : 'Continue'}
+              <SketchArrowRight className="h-4 w-4" />
+            </button>
+          </form>
+        )}
+
+        {/* Step 2: Address details */}
+        {step === 2 && (
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            <div>
+              <label htmlFor="reg-area" className={labelClass}>
+                <SketchPin className="h-4 w-4" />
+                {hi ? 'क्षेत्र/कॉलोनी (झरिया)' : 'Area / colony (Jharia)'} <span className="text-red-500">*</span>
+              </label>
+              <select
+                id="reg-area"
+                name="address.area"
+                value={formData.addressDetails.area}
+                onChange={handleChange}
+                className="jw-input mt-2"
+                required
+              >
+                <option value="">{hi ? 'क्षेत्र चुनें' : 'Select area'}</option>
+                {jhariaAreas.map((area) => (
+                  <option key={area} value={area}>{area}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="reg-street" className={labelClass}>
+                <SketchPin className="h-4 w-4" />
+                {hi ? 'गली/सड़क का नाम' : 'Street / road name'} <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="reg-street"
+                type="text"
+                name="address.street"
+                value={formData.addressDetails.street}
+                onChange={handleChange}
+                className="jw-input mt-2"
+                placeholder={hi ? 'जैसे: मुख्य सड़क, स्टेशन रोड' : 'e.g., Main Road, Station Road'}
+                required
+              />
+            </div>
+
+            <div>
+              <label htmlFor="reg-landmark" className={labelClass}>
+                {hi ? 'निकटतम लैंडमार्क' : 'Nearest landmark'}
+                <span className="text-[10px] font-medium normal-case tracking-normal text-slate-400">
+                  ({hi ? 'वैकल्पिक' : 'optional'})
+                </span>
+              </label>
+              <input
+                id="reg-landmark"
+                type="text"
+                name="address.landmark"
+                value={formData.addressDetails.landmark}
+                onChange={handleChange}
+                className="jw-input mt-2"
+                placeholder={hi ? 'जैसे: BCCL अस्पताल के पास' : 'e.g., near BCCL Hospital'}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="reg-pincode" className={labelClass}>
+                  {hi ? 'पिनकोड' : 'Pincode'}
+                </label>
+                <input
+                  id="reg-pincode"
+                  type="text"
+                  name="address.pincode"
+                  value={formData.addressDetails.pincode}
+                  onChange={handleChange}
+                  className="jw-input mt-2"
+                  placeholder="826001"
+                  inputMode="numeric"
+                  maxLength="6"
+                  pattern="[0-9]{6}"
+                />
               </div>
-            )}
+              <div>
+                <label htmlFor="reg-mine" className={labelClass}>
+                  {hi ? 'निकटतम खदान' : 'Nearby mine'}
+                </label>
+                <input
+                  id="reg-mine"
+                  type="text"
+                  name="address.nearbyMiningSite"
+                  value={formData.addressDetails.nearbyMiningSite}
+                  onChange={handleChange}
+                  className="jw-input mt-2"
+                  placeholder={hi ? 'जैसे: एना कोलियरी' : 'e.g., Ena Colliery'}
+                />
+              </div>
+            </div>
 
-            {/* Step 1: Basic Information */}
-            {step === 1 && (
-              <form onSubmit={(e) => { e.preventDefault(); handleNext(); }} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-2">
-                    <Mail className="w-4 h-4" />
-                    {t('auth.name')}
-                  </label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                    placeholder={language === 'hi' ? 'आपका नाम' : 'Your name'}
-                    required
-                  />
-                </div>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleBack}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+              >
+                <SketchArrowLeft className="h-4 w-4" />
+                {hi ? 'पीछे' : 'Back'}
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex flex-[1.4] items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
+              >
+                {loading ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    {t('common.loading')}
+                  </>
+                ) : (
+                  t('auth.register')
+                )}
+              </button>
+            </div>
+          </form>
+        )}
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-2">
-                    <Mail className="w-4 h-4" />
-                    {t('auth.email')}
-                  </label>
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                    placeholder="example@email.com"
-                    required
-                  />
-                </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-2">
-                    <Phone className="w-4 h-4" />
-                    {t('auth.phone')} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                    placeholder="+91 9876543210"
-                    required
-                  />
-                </div>
+        {firebaseAvailable && step === 1 && (
+          <>
+            <div className="relative my-5">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-slate-200 dark:border-gray-700" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-white px-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:bg-gray-950 dark:text-gray-500">
+                  {hi ? 'या' : 'or'}
+                </span>
+              </div>
+            </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-2">
-                    <Lock className="w-4 h-4" />
-                    {t('auth.password')}
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      name="password"
-                      value={formData.password}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition pr-12"
-                      placeholder="••••••••"
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500"
-                    >
-                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                    </button>
-                  </div>
-                </div>
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+              </svg>
+              {hi ? 'Google के साथ साइन इन करें' : 'Sign in with Google'}
+            </button>
+          </>
+        )}
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {t('auth.confirmPassword')}
-                  </label>
-                  <input
-                    type="password"
-                    name="confirmPassword"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                    placeholder="••••••••"
-                    required
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-3 px-4 bg-primary hover:bg-primary-dark text-white font-semibold rounded-lg transition flex items-center justify-center gap-2"
-                >
-                  {language === 'hi' ? 'अगला' : 'Next'}
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              </form>
-            )}
-
-            {/* Step 2: Address Details */}
-            {step === 2 && (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-2">
-                    <MapPin className="w-4 h-4" />
-                    {language === 'hi' ? 'क्षेत्र/कॉलोनी (झरिया में)' : 'Area/Colony (in Jharia)'} <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    name="address.area"
-                    value={formData.addressDetails.area}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                    required
-                  >
-                    <option value="">{language === 'hi' ? 'क्षेत्र चुनें' : 'Select Area'}</option>
-                    {jhariaAreas.map(area => (
-                      <option key={area} value={area}>{area}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {language === 'hi' ? 'गली/सड़क का नाम' : 'Street/Road Name'} <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="address.street"
-                    value={formData.addressDetails.street}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                    placeholder={language === 'hi' ? 'जैसे: मुख्य सड़क, स्टेशन रोड' : 'e.g., Main Road, Station Road'}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    {language === 'hi' ? 'निकटतम लैंडमार्क' : 'Nearest Landmark'} <span className="text-gray-400 text-xs">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="address.landmark"
-                    value={formData.addressDetails.landmark}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                    placeholder={language === 'hi' ? 'जैसे: BCCL अस्पताल, स्कूल के पास' : 'e.g., Near BCCL Hospital, School'}
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {language === 'hi' ? 'पिनकोड' : 'Pincode'} <span className="text-gray-400 text-xs">(Optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="address.pincode"
-                      value={formData.addressDetails.pincode}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                      placeholder="826001"
-                      maxLength="6"
-                      pattern="[0-9]{6}"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {language === 'hi' ? 'निकटतम खदान' : 'Nearby Mine'} <span className="text-gray-400 text-xs">(Optional)</span>
-                    </label>
-                    <input
-                      type="text"
-                      name="address.nearbyMiningSite"
-                      value={formData.addressDetails.nearbyMiningSite}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition"
-                      placeholder={language === 'hi' ? 'जैसे: एना कोलियरी' : 'e.g., Ena Colliery'}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={handleBack}
-                    className="flex-1 py-3 px-4 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold rounded-lg transition flex items-center justify-center gap-2"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                    {language === 'hi' ? 'पीछे' : 'Back'}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 py-3 px-4 bg-primary hover:bg-primary-dark text-white font-semibold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {loading ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                        {t('common.loading')}
-                      </span>
-                    ) : (
-                      t('auth.register')
-                    )}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Google Sign In Button - Only show if Firebase configured */}
-            {firebaseAvailable && (
-              <>
-                <div className="relative my-6">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-gray-300"></div>
-                  </div>
-                  <div className="relative flex justify-center text-sm">
-                    <span className="px-2 bg-white text-gray-500">{language === 'hi' ? 'या' : 'OR'}</span>
-                  </div>
-                </div>
-
-                <button
-                  onClick={handleGoogleSignIn}
-                  disabled={loading}
-                  className="w-full py-3 px-4 bg-white border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-semibold rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3"
-                >
-                  <svg className="w-5 h-5" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
-                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-                  </svg>
-                  {language === 'hi' ? 'Google के साथ साइन इन करें' : 'Sign in with Google'}
-                </button>
-              </>
-            )}
-
-            <p className="text-center text-gray-600 mt-6">
-              {t('auth.haveAccount')}{' '}
-              <Link to="/login" className="text-primary font-semibold hover:underline">
-                {t('auth.login')}
-              </Link>
-            </p>
-          </div>
-        </div>
+        <p className="mt-6 text-center text-sm text-slate-600 dark:text-gray-400">
+          {t('auth.haveAccount')}{' '}
+          <Link to="/login" className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400">
+            {t('auth.login')}
+          </Link>
+        </p>
       </div>
-    </div>
+
+      <p className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-center text-[11px] text-slate-500 dark:text-gray-500">
+        <Link to="/pricing" className="hover:underline">
+          {hi ? 'प्लान और कीमत' : 'Plans & pricing'}
+        </Link>
+        <span>·</span>
+        <Link to="/terms-of-service" className="hover:underline">
+          {hi ? 'सेवा की शर्तें' : 'Terms of Service'}
+        </Link>
+        <span>·</span>
+        <Link to="/" className="hover:underline">
+          {hi ? 'होम पर लौटें' : 'Back to homepage'}
+        </Link>
+      </p>
+    </AuthShell>
   );
 };
 
 export default Register;
+

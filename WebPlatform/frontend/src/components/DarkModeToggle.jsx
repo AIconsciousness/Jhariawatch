@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Moon, Sun } from 'lucide-react';
 
-const DarkModeToggle = () => {
+const DarkModeToggle = ({ className = '' }) => {
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ const DarkModeToggle = () => {
   return (
     <button
       onClick={toggleDarkMode}
-      className="p-2 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 transition-colors"
+      className={`rounded-lg bg-gray-100 p-2 transition-colors hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 ${className}`}
       aria-label={darkMode ? 'Light mode' : 'Dark mode'}
     >
       {darkMode ? (

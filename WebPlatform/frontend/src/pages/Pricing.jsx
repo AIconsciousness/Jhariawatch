@@ -6,10 +6,25 @@ import { subscriptionAPI } from '../services/api';
 import { BUSINESS, formatINR, supportMailto } from '../config/business';
 import PublicHeader from '../components/PublicHeader';
 import SiteFooter from '../components/SiteFooter';
+import HeroAtmosphere from '../components/HeroAtmosphere';
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Check, ChevronDown, CreditCard, FileText, Lock,
-  Mail, RefreshCw, Receipt, ShieldCheck, Sparkles, Star, Users, X
-} from 'lucide-react';
+  SketchArrowRight,
+  SketchBadge,
+  SketchCard,
+  SketchCheck,
+  SketchChevronDown,
+  SketchClose,
+  SketchDocument,
+  SketchHazard,
+  SketchLock,
+  SketchMail,
+  SketchPeople,
+  SketchReceipt,
+  SketchRefresh,
+  SketchShield,
+  SketchSparkle,
+  SketchStar
+} from '../components/SketchIcons';
 
 const PENDING_LINK_KEY = 'jw_pending_payment_link';
 
@@ -85,7 +100,7 @@ const COMPARISON = [
 
 const SITE_CLARITY = [
   {
-    icon: CreditCard,
+    icon: SketchCard,
     title: { en: 'Digital delivery, no shipping', hi: 'डिजिटल डिलीवरी, कोई शिपिंग नहीं' },
     body: {
       en: 'Your plan is unlocked on the account you are signed in with, usually within seconds of a successful payment. Nothing physical is produced, couriered or delivered.',
@@ -93,7 +108,7 @@ const SITE_CLARITY = [
     }
   },
   {
-    icon: ShieldCheck,
+    icon: SketchShield,
     title: { en: 'Secure Razorpay checkout', hi: 'सुरक्षित रेज़रपे चेकआउट' },
     body: {
       en: `Payment happens on ${BUSINESS.paymentPartner}'s PCI-DSS compliant page. We only receive a payment reference — never your card, UPI PIN or bank password.`,
@@ -101,7 +116,7 @@ const SITE_CLARITY = [
     }
   },
   {
-    icon: RefreshCw,
+    icon: SketchRefresh,
     title: { en: 'No auto-renewal', hi: 'कोई ऑटो-रिन्यूअल नहीं' },
     body: {
       en: 'We do not save a mandate and never debit you automatically. 30-day or 365-day access, renewed only when you choose.',
@@ -109,7 +124,7 @@ const SITE_CLARITY = [
     }
   },
   {
-    icon: Receipt,
+    icon: SketchReceipt,
     title: { en: 'Receipts & GST invoices', hi: 'रसीद और GST इनवॉइस' },
     body: {
       en: `A receipt is emailed automatically. GST invoices for companies and institutions are issued on request within ${BUSINESS.responseTime}.`,
@@ -489,39 +504,39 @@ const Pricing = () => {
   const yearlySavings = savingsPercent(plans.find((plan) => plan.id === 'pro') || FALLBACK_PLANS[1]);
 
   const noticeTone = {
-    success: 'bg-green-50 border-green-200 text-green-800',
-    error: 'bg-red-50 border-red-200 text-red-800',
-    info: 'bg-sky-50 border-sky-200 text-sky-800',
-    pending: 'bg-amber-50 border-amber-200 text-amber-900'
+    success: 'border-green-300 bg-green-50 text-green-900 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200',
+    error: 'border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200',
+    info: 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/25 dark:text-emerald-200',
+    pending: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/25 dark:text-amber-200'
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex flex-col">
+    <div className="jw-paper-grid flex min-h-screen flex-col bg-[#fbfaf6] dark:bg-gray-950">
       <PublicHeader />
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white">
-          <div className="absolute inset-0 opacity-10 blueprint-grid" />
-          <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-            <span className="inline-flex items-center gap-2 bg-white/15 border border-white/25 rounded-full px-4 py-1 text-[11px] font-semibold uppercase tracking-wide">
-              <Sparkles className="w-4 h-4" />
+        <section className="relative isolate overflow-hidden bg-[#070b16] text-white">
+          <HeroAtmosphere />
+          <div className="relative mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+            <span className="jw-stamp text-emerald-300/90">
+              <SketchSparkle className="h-3.5 w-3.5" />
               {BUSINESS.productType} &bull; {hi ? 'सदस्यता बिलिंग' : 'Subscription billing'}
             </span>
-            <h1 className="mt-5 text-3xl sm:text-4xl lg:text-5xl font-extrabold leading-tight max-w-3xl">
+            <h1 className="mt-5 max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
               {hi ? 'JhariaWatch प्रो और बिल्डर प्लान' : 'JhariaWatch Pro & Builder plans'}
             </h1>
-            <p className="mt-4 text-base sm:text-lg text-white/85 max-w-3xl">
+            <p className="mt-4 max-w-3xl text-base leading-relaxed text-slate-300 sm:text-lg">
               {hi
                 ? 'सैटेलाइट आधारित सबसिडेंस निगरानी का सॉफ्टवेयर सब्सक्रिप्शन — वेब डैशबोर्ड और Android ऐप, दोनों के लिए एक ही खाता। UPI, कार्ड या नेटबैंकिंग से सुरक्षित भुगतान। कोई भौतिक सामान नहीं भेजा जाता।'
                 : 'A software subscription for satellite-based subsidence monitoring — one account for both the web dashboard and the Android app. Pay securely with UPI, cards or netbanking. Nothing physical is shipped.'}
             </p>
-            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/90">
-              <li className="flex items-center gap-2"><BadgeCheck className="w-4 h-4" />{hi ? 'भुगतान के तुरंत बाद सक्रिय' : 'Activated right after payment'}</li>
-              <li className="flex items-center gap-2"><Check className="w-4 h-4" />{hi ? 'कभी भी रद्द करें, कोई शुल्क नहीं' : 'Cancel anytime, no fee'}</li>
-              <li className="flex items-center gap-2"><Lock className="w-4 h-4" />{hi ? 'Razorpay सुरक्षित चेकआउट' : 'Razorpay secure checkout'}</li>
+            <ul className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-300">
+              <li className="flex items-center gap-2"><SketchBadge className="h-4 w-4 text-emerald-300" />{hi ? 'भुगतान के तुरंत बाद सक्रिय' : 'Activated right after payment'}</li>
+              <li className="flex items-center gap-2"><SketchCheck className="h-4 w-4 text-emerald-300" />{hi ? 'कभी भी रद्द करें, कोई शुल्क नहीं' : 'Cancel anytime, no fee'}</li>
+              <li className="flex items-center gap-2"><SketchLock className="h-4 w-4 text-emerald-300" />{hi ? 'Razorpay सुरक्षित चेकआउट' : 'Razorpay secure checkout'}</li>
             </ul>
-            <p className="mt-6 text-xs text-white/70 max-w-2xl">
+            <p className="mt-6 max-w-2xl text-xs text-slate-500">
               {hi ? 'सभी कीमतें INR में, लागू करों सहित।' : 'All prices are in INR and include applicable taxes.'}
             </p>
           </div>
@@ -530,11 +545,11 @@ const Pricing = () => {
         {/* Status / error notice */}
         {notice && (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-            <div className={`rounded-xl border p-4 flex items-start gap-3 ${noticeTone[notice.type] || noticeTone.info}`}>
-              {notice.type === 'success' ? <BadgeCheck className="w-5 h-5 mt-0.5 flex-shrink-0" />
-                : notice.type === 'error' ? <AlertTriangle className="w-5 h-5 mt-0.5 flex-shrink-0" />
-                  : notice.type === 'pending' ? <RefreshCw className="w-5 h-5 mt-0.5 flex-shrink-0" />
-                    : <Mail className="w-5 h-5 mt-0.5 flex-shrink-0" />}
+            <div className={`rounded-[14px] border border-dashed p-4 flex items-start gap-3 ${noticeTone[notice.type] || noticeTone.info}`}>
+              {notice.type === 'success' ? <SketchBadge className="w-5 h-5 mt-0.5 flex-shrink-0" />
+                : notice.type === 'error' ? <SketchHazard className="w-5 h-5 mt-0.5 flex-shrink-0" />
+                  : notice.type === 'pending' ? <SketchRefresh className="w-5 h-5 mt-0.5 flex-shrink-0" />
+                    : <SketchMail className="w-5 h-5 mt-0.5 flex-shrink-0" />}
               <div className="flex-1">
                 <p className="font-semibold">{notice.title}</p>
                 <p className="text-sm mt-1 leading-relaxed">{notice.message}</p>
@@ -543,13 +558,13 @@ const Pricing = () => {
                     to={`/receipt/${encodeURIComponent(notice.invoiceNo)}`}
                     className="inline-flex items-center gap-1.5 mt-2 text-sm font-bold underline underline-offset-2 hover:opacity-80"
                   >
-                    <Receipt className="w-4 h-4" />
+                    <SketchReceipt className="w-4 h-4" />
                     {hi ? `रसीद देखें / प्रिंट करें (${notice.invoiceNo})` : `View / print receipt (${notice.invoiceNo})`}
                   </Link>
                 )}
               </div>
               <button onClick={() => setNotice(null)} className="opacity-60 hover:opacity-100" aria-label="Dismiss">
-                <X className="w-4 h-4" />
+                <SketchClose className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -558,8 +573,8 @@ const Pricing = () => {
         {/* Verifying spinner */}
         {verifying && (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 flex items-center gap-3 text-sky-800">
-              <span className="w-5 h-5 border-2 border-sky-600 border-t-transparent rounded-full animate-spin" />
+            <div className="flex items-center gap-3 rounded-[14px] border border-dashed border-emerald-300 bg-emerald-50/70 p-4 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/25 dark:text-emerald-200">
+              <span className="w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
               <p className="text-sm font-medium">
                 {hi ? 'Razorpay से भुगतान की पुष्टि की जा रही है…' : 'Confirming your payment with Razorpay…'}
               </p>
@@ -570,7 +585,7 @@ const Pricing = () => {
         {/* Current subscription */}
         {user && status && (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 sm:p-6">
+            <div className="jw-note p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs uppercase tracking-wide text-gray-500">{hi ? 'आपकी सदस्यता' : 'Your subscription'}</p>
@@ -595,7 +610,7 @@ const Pricing = () => {
                           {' · '}
                           <Link
                             to={`/receipt/${encodeURIComponent(status.invoiceNo)}`}
-                            className="font-semibold text-sky-700 dark:text-sky-400 underline underline-offset-2"
+                            className="font-semibold text-emerald-700 dark:text-emerald-400 underline underline-offset-2"
                           >
                             {hi ? 'रसीद' : 'receipt'} {status.invoiceNo}
                           </Link>
@@ -609,9 +624,9 @@ const Pricing = () => {
                     <button
                       onClick={sendDigest}
                       disabled={digestBusy}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 transition disabled:opacity-60"
+                      className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
                     >
-                      <Mail className="w-4 h-4" />
+                      <SketchMail className="w-4 h-4" />
                       {digestBusy ? (hi ? 'भेजा जा रहा है…' : 'Sending…') : (hi ? 'अभी रिपोर्ट ईमेल करें' : 'Email my digest now')}
                     </button>
                   )}
@@ -620,7 +635,7 @@ const Pricing = () => {
                     disabled={verifying}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition disabled:opacity-60"
                   >
-                    <RefreshCw className={`w-4 h-4 ${verifying ? 'animate-spin' : ''}`} />
+                    <SketchRefresh className={`w-4 h-4 ${verifying ? 'animate-spin' : ''}`} />
                     {hi ? 'भुगतान जाँचें' : 'Check payment status'}
                   </button>
                   {isActive && (
@@ -629,7 +644,7 @@ const Pricing = () => {
                       disabled={cancelling}
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-red-200 text-sm font-semibold text-red-600 hover:bg-red-50 transition disabled:opacity-60"
                     >
-                      <X className="w-4 h-4" />
+                      <SketchClose className="w-4 h-4" />
                       {cancelling ? (hi ? 'रद्द हो रहा है…' : 'Cancelling…') : (hi ? 'सदस्यता रद्द करें' : 'Cancel subscription')}
                     </button>
                   )}
@@ -642,10 +657,10 @@ const Pricing = () => {
         {/* Invoices & receipts */}
         {user && invoices.length > 0 && (
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm p-5 sm:p-6">
+            <div className="jw-note p-5 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Receipt className="w-5 h-5 text-sky-600" />
+                  <SketchReceipt className="w-5 h-5 text-emerald-600" />
                   <h2 className="text-lg font-bold text-gray-900 dark:text-white">
                     {hi ? 'इनवॉइस और रसीदें' : 'Invoices & receipts'}
                   </h2>
@@ -659,7 +674,7 @@ const Pricing = () => {
                   ? 'हर भुगतान की रसीद ईमेल पर भी भेजी जाती है। यहाँ से कभी भी खोलें या PDF में सहेजें।'
                   : 'Every payment receipt is also emailed to you. Open any of them here, or save it as a PDF.'}
               </p>
-              <div className="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+              <div className="mt-4 divide-y divide-dashed divide-slate-200 dark:divide-gray-800">
                 {invoices.slice(0, 6).map((invoice) => (
                   <div
                     key={invoice.invoiceNo || invoice.paymentId}
@@ -679,7 +694,7 @@ const Pricing = () => {
                         to={`/receipt/${encodeURIComponent(invoice.invoiceNo || invoice.paymentId)}`}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition"
                       >
-                        <FileText className="w-3.5 h-3.5" />
+                        <SketchDocument className="w-3.5 h-3.5" />
                         {hi ? 'देखें' : 'View'}
                       </Link>
                     </div>
@@ -694,7 +709,7 @@ const Pricing = () => {
         <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
                 {hi ? 'अपना प्लान चुनें' : 'Choose your plan'}
               </h2>
               <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
@@ -703,16 +718,16 @@ const Pricing = () => {
                   : 'Every plan covers the web dashboard and the Android app. Upgrade or renew whenever you want.'}
               </p>
             </div>
-            <div className="inline-flex rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-1 self-start sm:self-auto">
+            <div className="inline-flex self-start rounded-xl border border-slate-300 bg-white p-1 shadow-[2px_2px_0_rgba(15,23,42,0.05)] dark:border-gray-700 dark:bg-gray-900 sm:self-auto">
               <button
                 onClick={() => setPeriod('monthly')}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${period === 'monthly' ? 'bg-sky-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${period === 'monthly' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-gray-600 dark:text-gray-300'}`}
               >
                 {hi ? 'मासिक' : 'Monthly'}
               </button>
               <button
                 onClick={() => setPeriod('yearly')}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${period === 'yearly' ? 'bg-sky-600 text-white' : 'text-gray-600 dark:text-gray-300'}`}
+                className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${period === 'yearly' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-gray-600 dark:text-gray-300'}`}
               >
                 {hi ? `वार्षिक (${yearlySavings}% बचत)` : `Yearly (save ${yearlySavings}%)`}
               </button>
@@ -726,17 +741,15 @@ const Pricing = () => {
               return (
                 <div
                   key={plan.id}
-                  className={`relative rounded-2xl bg-white dark:bg-gray-800 p-6 flex flex-col border ${plan.id === 'pro'
-                    ? 'border-sky-500 shadow-xl ring-1 ring-sky-200 dark:ring-sky-900'
-                    : 'border-gray-200 dark:border-gray-700 shadow-sm'}`}
+                  className={`jw-note jw-note-hover relative flex flex-col p-6 ${plan.id === 'pro' ? 'jw-note-accent' : ''}`}
                 >
                   {plan.id === 'pro' && (
-                    <span className="absolute -top-3 left-6 inline-flex items-center gap-1 bg-sky-600 text-white text-[11px] font-bold uppercase tracking-wide px-3 py-1 rounded-full">
-                      <Star className="w-3 h-3" /> {hi ? 'सबसे लोकप्रिय' : 'Most popular'}
+                    <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white shadow-[2px_2px_0_rgba(15,23,42,0.12)]">
+                      <SketchStar className="w-3 h-3" /> {hi ? 'सबसे लोकप्रिय' : 'Most popular'}
                     </span>
                   )}
                   <h3 className="text-lg font-bold text-gray-900 dark:text-white">{pick(plan.name)}</h3>
-                  <p className="text-sm font-medium text-sky-600 dark:text-sky-300 mt-1">{pick(plan.tagline)}</p>
+                  <p className="text-sm font-medium text-emerald-600 dark:text-emerald-300 mt-1">{pick(plan.tagline)}</p>
                   <div className="mt-5 flex items-end gap-1">
                     <span className="text-4xl font-extrabold text-gray-900 dark:text-white">{formatINR(price)}</span>
                     <span className="text-sm text-gray-500 pb-1">
@@ -755,7 +768,7 @@ const Pricing = () => {
                   <ul className="mt-5 space-y-2 text-sm text-gray-700 dark:text-gray-300 flex-1">
                     {(plan.features || []).map((feature, index) => (
                       <li key={index} className="flex items-start gap-2">
-                        <Check className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+                        <SketchCheck className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
                         <span>{pick(feature)}</span>
                       </li>
                     ))}
@@ -764,31 +777,31 @@ const Pricing = () => {
                   <div className="mt-6">
                     {plan.id === 'free' ? (
                       user ? (
-                        <div className="w-full flex items-center justify-center gap-2 py-3 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-semibold text-gray-600 dark:text-gray-300">
-                          <Check className="w-4 h-4" />
+                        <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 py-3 text-sm font-semibold text-slate-500 dark:border-gray-700 dark:text-gray-400">
+                          <SketchCheck className="w-4 h-4" />
                           {hi ? 'आपके खाते में शामिल' : 'Included with your account'}
                         </div>
                       ) : (
                         <Link
                           to="/register"
-                          className="w-full flex items-center justify-center gap-2 py-3 rounded-lg border-2 border-sky-600 text-sky-700 dark:text-sky-300 font-semibold hover:bg-sky-50 dark:hover:bg-gray-700 transition"
+                          className="w-full flex items-center justify-center gap-2 py-3 rounded-lg border-2 border-slate-900 font-semibold text-slate-900 transition hover:bg-slate-900 hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-slate-900"
                         >
                           {hi ? 'मुफ़्त खाता बनाएं' : 'Create free account'}
-                          <ArrowRight className="w-4 h-4" />
+                          <SketchArrowRight className="w-4 h-4" />
                         </Link>
                       )
                     ) : isCurrent ? (
                       <div className="space-y-2">
                         <div className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-sm font-semibold text-green-700 dark:text-green-300">
-                          <BadgeCheck className="w-4 h-4" />
+                          <SketchBadge className="w-4 h-4" />
                           {hi ? 'आपका वर्तमान प्लान' : 'Your current plan'}
                         </div>
                         <button
                           onClick={() => startCheckout(plan)}
                           disabled={busyPlan === plan.id}
-                          className="w-full flex items-center justify-center gap-2 py-3 rounded-lg border border-sky-600 text-sky-700 dark:text-sky-300 text-sm font-semibold hover:bg-sky-50 dark:hover:bg-gray-700 transition disabled:opacity-60"
+                          className="w-full flex items-center justify-center gap-2 py-3 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-sm font-semibold hover:bg-emerald-50 dark:hover:bg-gray-700 transition disabled:opacity-60"
                         >
-                          <RefreshCw className="w-4 h-4" />
+                          <SketchRefresh className="w-4 h-4" />
                           {hi ? 'इसी प्लान को आगे बढ़ाएँ' : 'Extend this plan'}
                         </button>
                       </div>
@@ -796,12 +809,12 @@ const Pricing = () => {
                       <button
                         onClick={() => startCheckout(plan)}
                         disabled={busyPlan === plan.id}
-                        className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 text-white font-semibold hover:shadow-lg transition disabled:opacity-60"
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-slate-900 text-white font-semibold transition hover:bg-slate-800 disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-gray-200"
                       >
                         {busyPlan === plan.id ? (
                           <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                         ) : (
-                          <CreditCard className="w-4 h-4" />
+                          <SketchCard className="w-4 h-4" />
                         )}
                         {busyPlan === plan.id
                           ? (hi ? 'रेज़रपे खुल रहा है…' : 'Opening Razorpay…')
@@ -815,22 +828,22 @@ const Pricing = () => {
           </div>
 
           <p className="mt-6 text-xs text-gray-500 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Lock className="w-4 h-4" />
+            <SketchLock className="w-4 h-4" />
             <span>
               {hi
                 ? `भुगतान ${BUSINESS.paymentPartner} द्वारा संसाधित — हम आपका कार्ड विवरण नहीं देखते।`
                 : `Payments processed by ${BUSINESS.paymentPartner} — we never see or store your card details.`}
             </span>
-            <Link to="/refund-policy" className="text-sky-600 dark:text-sky-400 underline">
+            <Link to="/refund-policy" className="text-emerald-600 dark:text-emerald-400 underline">
               {hi ? 'रिफंड और रद्दीकरण नीति पढ़ें' : 'Read the refund & cancellation policy'}
             </Link>
           </p>
         </section>
 
         {/* What you are buying */}
-        <section className="bg-white dark:bg-gray-800 border-y border-gray-200 dark:border-gray-700">
+        <section className="border-y border-slate-200/80 bg-white/70 dark:border-gray-800 dark:bg-white/[0.02]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
               {hi ? 'आप क्या खरीद रहे हैं' : 'What you are buying'}
             </h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 max-w-3xl">
@@ -840,8 +853,8 @@ const Pricing = () => {
             </p>
             <div className="mt-8 grid gap-5 sm:grid-cols-2">
               {SITE_CLARITY.map((item) => (
-                <div key={item.title.en} className="rounded-xl border border-gray-200 dark:border-gray-700 p-5 flex gap-3">
-                  <item.icon className="w-6 h-6 text-sky-600 dark:text-sky-400 flex-shrink-0" />
+                <div key={item.title.en} className="jw-note jw-note-hover p-5 flex gap-3">
+                  <item.icon className="w-6 h-6 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                   <div>
                     <h3 className="font-semibold text-gray-900 dark:text-white">{pick(item.title)}</h3>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 leading-relaxed">{pick(item.body)}</p>
@@ -849,7 +862,7 @@ const Pricing = () => {
                 </div>
               ))}
             </div>
-            <div className="mt-6 rounded-xl bg-sky-50 dark:bg-gray-700/40 border border-sky-100 dark:border-gray-700 p-4 text-sm text-sky-900 dark:text-sky-100">
+            <div className="mt-6 rounded-[14px] border border-dashed border-emerald-300 bg-emerald-50/70 p-4 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-100">
               <p>
                 <strong>{hi ? 'डिलीवरी:' : 'Delivery:'}</strong>{' '}
                 {hi
@@ -863,34 +876,34 @@ const Pricing = () => {
         {/* Comparison table */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="flex items-center gap-2">
-            <FileText className="w-5 h-5 text-sky-600" />
-            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+            <SketchDocument className="w-5 h-5 text-emerald-600" />
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
               {hi ? 'प्लान तुलना' : 'Plan comparison'}
             </h2>
           </div>
-          <div className="mt-6 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+          <div className="jw-note mt-6 overflow-x-auto">
             <table className="min-w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-700/60">
+              <thead className="bg-slate-50 dark:bg-white/5">
                 <tr>
                   <th className="text-left px-4 py-3 font-semibold text-gray-700 dark:text-gray-200">
                     {hi ? 'सुविधा' : 'Feature'}
                   </th>
-                  <th className="px-4 py-3 font-semibold text-gray-700 dark:text-gray-200">Community</th>
-                  <th className="px-4 py-3 font-semibold text-sky-700 dark:text-sky-300">Pro</th>
+                  <th className="px-4 py-3 font-semibold text-gray-700 dark:text-gray-200">{hi ? 'कम्युनिटी' : 'Community'}</th>
+                  <th className="px-4 py-3 font-semibold text-emerald-700 dark:text-emerald-300">{hi ? 'प्रो' : 'Pro'}</th>
                   <th className="px-4 py-3 font-semibold text-gray-700 dark:text-gray-200">
                     {hi ? 'बिल्डर' : 'Builder'}
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+              <tbody className="divide-y divide-dashed divide-slate-200 dark:divide-gray-800">
                 {COMPARISON.map((row) => (
                   <tr key={row.label.en}>
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{pick(row.label)}</td>
                     {['free', 'pro', 'builder'].map((key) => (
                       <td key={key} className="px-4 py-3 text-center">
                         {row[key]
-                          ? <Check className="w-4 h-4 text-green-600 mx-auto" />
-                          : <X className="w-4 h-4 text-gray-300 dark:text-gray-600 mx-auto" />}
+                          ? <SketchCheck className="w-4 h-4 text-green-600 mx-auto" />
+                          : <SketchClose className="w-4 h-4 text-gray-300 dark:text-gray-600 mx-auto" />}
                       </td>
                     ))}
                   </tr>
@@ -906,9 +919,9 @@ const Pricing = () => {
         </section>
 
         {/* Billing, payments & refunds */}
-        <section className="bg-white dark:bg-gray-800 border-y border-gray-200 dark:border-gray-700">
+        <section className="border-y border-slate-200/80 bg-white/70 dark:border-gray-800 dark:bg-white/[0.02]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-            <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
               {hi ? 'बिलिंग, भुगतान और रिफंड' : 'Billing, payments & refunds'}
             </h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400 max-w-3xl">
@@ -917,8 +930,8 @@ const Pricing = () => {
                 : 'Everything is transparent: no hidden charges, no auto-debit and no cancellation penalty.'}
             </p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-                <CreditCard className="w-5 h-5 text-sky-600" />
+              <div className="jw-note jw-note-hover p-4">
+                <SketchCard className="w-5 h-5 text-emerald-600" />
                 <h3 className="mt-2 font-semibold text-gray-900 dark:text-white text-sm">{hi ? 'भुगतान के तरीके' : 'Payment methods'}</h3>
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
                   {hi
@@ -926,8 +939,8 @@ const Pricing = () => {
                     : 'UPI, debit/credit cards, netbanking and wallets — all on Razorpay’s secure hosted page.'}
                 </p>
               </div>
-              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-                <RefreshCw className="w-5 h-5 text-sky-600" />
+              <div className="jw-note jw-note-hover p-4">
+                <SketchRefresh className="w-5 h-5 text-emerald-600" />
                 <h3 className="mt-2 font-semibold text-gray-900 dark:text-white text-sm">{hi ? 'रिन्यूअल' : 'Renewal'}</h3>
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
                   {hi
@@ -935,20 +948,20 @@ const Pricing = () => {
                     : 'No auto-debit and no saved mandate. 30 or 365 days of access — renew whenever you choose.'}
                 </p>
               </div>
-              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-                <Receipt className="w-5 h-5 text-sky-600" />
+              <div className="jw-note jw-note-hover p-4">
+                <SketchReceipt className="w-5 h-5 text-emerald-600" />
                 <h3 className="mt-2 font-semibold text-gray-900 dark:text-white text-sm">{hi ? 'रिफंड' : 'Refunds'}</h3>
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
                   {hi
                     ? `भुगतान के ${BUSINESS.refundWindowDays} दिन के भीतर, सुविधाओं का उपयोग न होने पर पूरा रिफंड। `
                     : `Full refund within ${BUSINESS.refundWindowDays} days of payment when the paid features were not used. `}
-                  <Link to="/refund-policy" className="text-sky-600 dark:text-sky-400 underline">
+                  <Link to="/refund-policy" className="text-emerald-600 dark:text-emerald-400 underline">
                     {hi ? 'नीति देखें' : 'Read policy'}
                   </Link>
                 </p>
               </div>
-              <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-                <Users className="w-5 h-5 text-sky-600" />
+              <div className="jw-note jw-note-hover p-4">
+                <SketchPeople className="w-5 h-5 text-emerald-600" />
                 <h3 className="mt-2 font-semibold text-gray-900 dark:text-white text-sm">{hi ? 'टीम और संस्थान' : 'Teams & institutions'}</h3>
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
                   {hi
@@ -962,18 +975,18 @@ const Pricing = () => {
 
         {/* FAQ */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          <h2 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white">
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
             {hi ? 'अक्सर पूछे जाने वाले प्रश्न' : 'Frequently asked questions'}
           </h2>
           <div className="mt-6 space-y-3">
             {FAQS.map((faq) => (
               <details
                 key={faq.q.en}
-                className="group rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4"
+                className="jw-note group p-4"
               >
                 <summary className="flex items-center justify-between gap-3 cursor-pointer list-none font-semibold text-gray-900 dark:text-white">
                   <span>{pick(faq.q)}</span>
-                  <ChevronDown className="w-4 h-4 text-gray-500 group-open:rotate-180 transition-transform flex-shrink-0" />
+                  <SketchChevronDown className="w-4 h-4 text-gray-500 group-open:rotate-180 transition-transform flex-shrink-0" />
                 </summary>
                 <p className="mt-3 text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{pick(faq.a)}</p>
               </details>
@@ -981,40 +994,47 @@ const Pricing = () => {
           </div>
           <p className="mt-6 text-sm text-gray-600 dark:text-gray-400">
             {hi ? 'और जानकारी:' : 'More details:'}{' '}
-            <Link to="/terms-of-service" className="text-sky-600 dark:text-sky-400 underline">{hi ? 'सेवा की शर्तें' : 'Terms of Service'}</Link>{' · '}
-            <Link to="/refund-policy" className="text-sky-600 dark:text-sky-400 underline">{hi ? 'रिफंड और रद्दीकरण नीति' : 'Refund & Cancellation Policy'}</Link>{' · '}
-            <Link to="/privacy-policy" className="text-sky-600 dark:text-sky-400 underline">{hi ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link>
+            <Link to="/terms-of-service" className="text-emerald-600 dark:text-emerald-400 underline">{hi ? 'सेवा की शर्तें' : 'Terms of Service'}</Link>{' · '}
+            <Link to="/refund-policy" className="text-emerald-600 dark:text-emerald-400 underline">{hi ? 'रिफंड और रद्दीकरण नीति' : 'Refund & Cancellation Policy'}</Link>{' · '}
+            <Link to="/privacy-policy" className="text-emerald-600 dark:text-emerald-400 underline">{hi ? 'गोपनीयता नीति' : 'Privacy Policy'}</Link>
           </p>
         </section>
 
         {/* Support CTA */}
-        <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-          <div className="rounded-2xl bg-gradient-to-r from-sky-600 to-blue-700 text-white p-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold">
-                {hi ? 'कस्टम कोटेशन या कोई सवाल?' : 'Need a custom quote or have a question?'}
-              </h2>
-              <p className="text-sm text-white/85 mt-1">
-                {hi
-                  ? `${BUSINESS.supportEmail} पर लिखें — ${BUSINESS.responseTime} में उत्तर। सहायता समय: ${BUSINESS.supportHours}।`
-                  : `Write to ${BUSINESS.supportEmail} — we reply within ${BUSINESS.responseTime}. Support hours: ${BUSINESS.supportHours}.`}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <a
-                href={supportMailto('JhariaWatch Pro subscription enquiry')}
-                className="inline-flex items-center gap-2 bg-white text-sky-700 font-semibold px-5 py-3 rounded-lg hover:bg-sky-50 transition"
-              >
-                <Mail className="w-4 h-4" />
-                {hi ? 'ईमेल करें' : 'Email us'}
-              </a>
-              <Link
-                to="/contact"
-                className="inline-flex items-center gap-2 border border-white/60 text-white font-semibold px-5 py-3 rounded-lg hover:bg-white/10 transition"
-              >
-                {hi ? 'संपर्क पेज' : 'Contact page'}
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8">
+          <div className="relative isolate overflow-hidden rounded-[18px] bg-[#070b16] px-6 py-8 text-white ring-1 ring-white/10 sm:px-8">
+            <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-emerald-500/20 blur-3xl" />
+            <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <span className="jw-stamp text-emerald-300/90">
+                  <SketchMail className="h-3.5 w-3.5" />
+                  {hi ? 'सहायता' : 'Support'}
+                </span>
+                <h2 className="mt-4 text-xl font-bold tracking-tight sm:text-2xl">
+                  {hi ? 'कस्टम कोटेशन या कोई सवाल?' : 'Need a custom quote or have a question?'}
+                </h2>
+                <p className="mt-1 text-sm text-slate-300">
+                  {hi
+                    ? `${BUSINESS.supportEmail} पर लिखें — ${BUSINESS.responseTime} में उत्तर। सहायता समय: ${BUSINESS.supportHours}।`
+                    : `Write to ${BUSINESS.supportEmail} — we reply within ${BUSINESS.responseTime}. Support hours: ${BUSINESS.supportHours}.`}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3 sm:shrink-0">
+                <a
+                  href={supportMailto('JhariaWatch Pro subscription enquiry')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-400 px-5 py-3 font-semibold text-slate-900 transition hover:bg-emerald-300"
+                >
+                  <SketchMail className="h-4 w-4" />
+                  {hi ? 'ईमेल करें' : 'Email us'}
+                </a>
+                <Link
+                  to="/contact"
+                  className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-5 py-3 font-semibold text-white transition hover:border-white/50 hover:bg-white/10"
+                >
+                  {hi ? 'संपर्क पेज' : 'Contact page'}
+                  <SketchArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
             </div>
           </div>
         </section>
