@@ -49,7 +49,12 @@ const PLANS = {
     id: 'pro',
     name: { en: 'Pro', hi: 'प्रो' },
     tagline: { en: 'For students, researchers & homeowners', hi: 'छात्र, शोधकर्ता और मकान मालिक' },
-    price: { monthly: 99, yearly: 799 },
+    // TEST PRICE — set for real Razorpay checkout verification, then put the
+    // public price back (₹99 / ₹799) and delete this block. Monthly is ₹2 for
+    // the test; yearly is 12 × ₹2 so the "save %" maths stays honest.
+    // Keep it in sync with FALLBACK_PLANS in WebPlatform/frontend/src/pages/Pricing.jsx.
+    // price: { monthly: 99, yearly: 799 },
+    price: { monthly: 2, yearly: 24 },
     audience: {
       en: 'Students, researchers, journalists, individual property owners',
       hi: 'छात्र, शोधकर्ता, पत्रकार, व्यक्तिगत संपत्ति मालिक'

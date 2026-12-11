@@ -1382,11 +1382,13 @@ const Landing = () => {
               </ul>
             </div>
 
-            <div className="col-span-2 lg:col-span-1">
+            {/* Legal and Contact share the last phone row (two columns), the
+                same way Product and News share the one above. */}
+            <div className="min-w-0">
               <h4 className="text-xs font-semibold uppercase tracking-[0.14em] text-white">
                 {hi ? 'संपर्क' : 'Contact'}
               </h4>
-              <ul className="mt-4 space-y-2.5 text-sm">
+              <ul className="mt-4 space-y-2.5 text-[13px] sm:text-sm">
                 {allPhones().map((number) => (
                   <li key={number}>
                     <a href={telHref(number)} className="inline-flex items-center gap-2 transition hover:text-white">

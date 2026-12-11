@@ -49,7 +49,11 @@ const FALLBACK_PLANS = [
     id: 'pro',
     name: { en: 'Pro', hi: 'प्रो' },
     tagline: { en: 'For students, researchers & homeowners', hi: 'छात्र, शोधकर्ता और मकान मालिक' },
-    price: { monthly: 99, yearly: 799 },
+    // TEST PRICE — mirrors PLANS.pro in backend/src/routes/subscriptionRoutes.js.
+    // Public price was ₹99 / ₹799; restore that line after payment testing.
+    // Monthly is ₹2 for the test, yearly is 12 × ₹2.
+    // price: { monthly: 99, yearly: 799 },
+    price: { monthly: 2, yearly: 24 },
     audience: {
       en: 'Students, researchers, journalists, individual property owners',
       hi: 'छात्र, शोधकर्ता, पत्रकार, व्यक्तिगत संपत्ति मालिक'
@@ -729,7 +733,9 @@ const Pricing = () => {
                 onClick={() => setPeriod('yearly')}
                 className={`whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${period === 'yearly' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-gray-600 dark:text-gray-300'}`}
               >
-                {hi ? `वार्षिक (${yearlySavings}% बचत)` : `Yearly (save ${yearlySavings}%)`}
+                {yearlySavings > 0
+                  ? (hi ? `वार्षिक (${yearlySavings}% बचत)` : `Yearly (save ${yearlySavings}%)`)
+                  : (hi ? 'वार्षिक' : 'Yearly')}
               </button>
             </div>
           </div>
@@ -760,7 +766,9 @@ const Pricing = () => {
                     {price === 0
                       ? (hi ? 'क्रेडिट कार्ड की ज़रूरत नहीं' : 'No card required')
                       : period === 'yearly'
-                        ? `${formatINR(perMonth(plan))}${hi ? '/माह के बराबर' : '/mo equivalent'} · ${hi ? 'बचत' : 'save'} ${savingsPercent(plan)}%`
+                        ? savingsPercent(plan) > 0
+                          ? `${formatINR(perMonth(plan))}${hi ? '/माह के बराबर' : '/mo equivalent'} · ${hi ? 'बचत' : 'save'} ${savingsPercent(plan)}%`
+                          : `${formatINR(price)}${hi ? '/वर्ष, 365 दिन की पहुँच' : '/year, 365 days of access'}`
                         : (hi ? '30 दिन की पहुँच, कोई ऑटो-रिन्यू नहीं' : '30 days of access, no auto-renewal')}
                   </p>
                   <p className="text-xs text-gray-500 mt-3">{pick(plan.audience)}</p>

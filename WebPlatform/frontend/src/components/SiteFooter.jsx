@@ -29,9 +29,12 @@ const SiteFooter = () => {
             </p>
           </div>
 
-          <div>
+          {/* On phones the link groups sit two-up. Products takes the full row
+              (its links split into two columns) so that Legal and Contact share
+              the last row — same rhythm as the landing footer. */}
+          <div className="col-span-2 md:col-span-1">
             <h4 className="font-bold mb-4">{hi ? 'उत्पाद' : 'Product'}</h4>
-            <ul className="space-y-2 text-sm text-gray-400">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm text-gray-400 md:block md:space-y-2">
               <li><Link to="/" className="hover:text-white transition">{hi ? 'होम' : 'Home'}</Link></li>
               <li><Link to="/pricing" className="hover:text-white transition">{hi ? 'प्राइसिंग / प्लान' : 'Pricing & plans'}</Link></li>
               <li><Link to="/register" className="hover:text-white transition">{hi ? 'मुफ़्त खाता बनाएं' : 'Create free account'}</Link></li>
@@ -53,7 +56,7 @@ const SiteFooter = () => {
             </ul>
           </div>
 
-          <div className="col-span-2 md:col-span-1">
+          <div className="min-w-0">
             <h4 className="font-bold mb-4">{hi ? 'संपर्क' : 'Contact'}</h4>
             <ul className="space-y-3 text-sm text-gray-400">
               {allEmails().map((email, index) => (
@@ -61,7 +64,7 @@ const SiteFooter = () => {
                   <Mail className="w-4 h-4 mt-0.5 flex-shrink-0" />
                   <a
                     href={index === 0 ? supportMailto('JhariaWatch support') : `mailto:${email}`}
-                    className="hover:text-white transition break-all"
+                    className="min-w-0 break-all transition hover:text-white"
                   >
                     {email}
                   </a>
